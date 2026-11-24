@@ -1,2 +1,238 @@
+/* ============================================================
+   SECTION 1 — Tailwind + daisyUI
+   @import loads the entire Tailwind utility library.
+   @plugin loads daisyUI's component classes (btn, card, menu…).
+   themes: false → we define our own light/dark themes below
+   instead of shipping every daisyUI built-in theme.
+   Keep these two lines first; order matters.
+   ============================================================ */
 @import "tailwindcss";
-@plugin "daisyui";
+
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* ============================================================
+   SECTION 2 — Base overrides
+   @layer base runs before Tailwind components and utilities.
+   Use it for element-level defaults you want everywhere — like
+   cursor: pointer on interactive elements — without needing an
+   extra class in every component.
+   ============================================================ */
+@layer base {
+  /* Show a pointer on every interactive element, including
+     daisyUI menu items that render as <button> or <a>. */
+  a,
+  button:not(:disabled),
+  [role="button"],
+  .menu li > *:not(.menu-title, details > summary),
+  .dropdown-content a {
+    cursor: pointer;
+  }
+}
+
+/* ============================================================
+   SECTION 3 — Brand palette   Orange · Navy · Teal
+   #E1892F  ·  #063441  ·  #357382
+
+   HOW IT WORKS:
+   daisyUI reads these CSS variables and derives every component
+   colour automatically. btn-primary, bg-secondary, text-accent,
+   badge-*, input-*, tabs etc. all follow the brand with no
+   extra work in components.
+
+   RULE: Never hard-code hex values in a component.
+   Always use Tailwind/daisyUI classes (text-primary,
+   bg-secondary, …) so the dark theme switches automatically.
+   ============================================================ */
+
+/* ---- Light theme ------------------------------------------ */
+@plugin "daisyui/theme" {
+  name: "light";
+  default: true; /* ← active when <html> has no data-theme attribute */
+
+  /* Surface layers:
+     base-100 → page background
+     base-200 → card / sidebar tint
+     base-300 → border / input fill */
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f7f8;
+  --color-base-300: #dde5e7;
+  --color-base-content: #0e2d38; /* body text colour on base surfaces */
+
+  /* Primary — brand orange, used for calls to action */
+  --color-primary: #e1892f;
+  --color-primary-content: #063441; /* text that sits ON a primary button */
+
+  /* Secondary — brand navy, used for dark surfaces and headers */
+  --color-secondary: #063441;
+  --color-secondary-content: #ffffff;
+
+  /* Accent — brand teal, used for supporting highlights */
+  --color-accent: #357382;
+  --color-accent-content: #ffffff;
+
+  /* Neutral — mirrors navy so neutral-* classes render a dark surface */
+  --color-neutral: #063441;
+  --color-neutral-content: #ffffff;
+
+  /* Semantic colours:
+     info/success reuse teal; warning reuses orange; error is a warm red */
+  --color-info: #357382;
+  --color-info-content: #ffffff;
+  --color-success: #357382;
+  --color-success-content: #ffffff;
+  --color-warning: #e1892f;
+  --color-warning-content: #063441;
+  --color-error: #b4341f;
+  --color-error-content: #ffffff;
+
+  /* Border-radius scale:
+     selector → checkboxes / radios / toggles
+     field    → inputs / selects
+     box      → cards / modals / dropdowns */
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.5rem;
+
+  /* Sidebar active-link highlight colour */
+  --menu-active-bg: #e1892f;
+
+  /* Custom tokens — not daisyUI, consumed by gradient utilities below */
+  --color-navbar: #1d1c2e; /* solid fallback colour for the top navbar */
+  --overlay-hero: linear-gradient(
+    180deg,
+    #04252f 0.03%,
+    rgba(4, 37, 47, 0.95) 11.34%,
+    rgba(6, 52, 65, 0.3) 31.75%,
+    rgba(6, 52, 65, 0.44) 77.32%,
+    rgba(13, 74, 90, 0.65) 86.6%,
+    #063441 100%
+  ); /* solid at top and bottom, translucent in the middle so video reads */
+}
+
+/* ---- Dark theme ------------------------------------------- */
+@plugin "daisyui/theme" {
+  name: "dark"; /* ← active when <html data-theme="dark"> */
+
+  /* Surfaces flip to the brand navy family */
+  --color-base-100: #04252f;
+  --color-base-200: #063441;
+  --color-base-300: #0d4a5a;
+  --color-base-content: #e8f0f2;
+
+  /* Brand accent colours stay the same in both themes */
+  --color-primary: #e1892f;
+  --color-primary-content: #063441;
+
+  --color-secondary: #063441;
+  --color-secondary-content: #ffffff;
+
+  --color-accent: #357382;
+  --color-accent-content: #ffffff;
+
+  --color-neutral: #063441;
+  --color-neutral-content: #ffffff;
+
+  --color-info: #357382;
+  --color-info-content: #ffffff;
+  --color-success: #357382;
+  --color-success-content: #ffffff;
+  --color-warning: #e1892f;
+  --color-warning-content: #063441;
+  --color-error: #b4341f;
+  --color-error-content: #ffffff;
+
+  --radius-selector: 1rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.5rem;
+
+  --menu-active-bg: #e1892f;
+}
+
+/* ============================================================
+   SECTION 4 — Fonts   Shamel Sans One (Arabic)
+   This font covers Arabic glyphs only. Latin letters, numbers
+   and Arabic punctuation (، ؛ ؟) fall back to the system
+   sans-serif — that is expected and correct.
+
+   WHY THE WEIGHTS ARE EXPLICIT:
+   Both font files internally report usWeightClass 400 (a quirk
+   of the FF Shamel family). Without these declarations the
+   browser treats them as duplicates, so font-bold would still
+   render the Book face. Declaring weight: 700 on the second
+   file teaches the browser which file to load for bold text.
+   ============================================================ */
+
+/* Book / Regular (400) — normal body text */
+@font-face {
+  font-family: "Shamel Sans One";
+  src: url("./assets/fonts/shamel-sans-one-book.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap; /* shows fallback text immediately while loading */
+}
+
+/* Bold (700) — headings, labels, highlighted text
+   Add shamel-sans-one-bold.ttf to src/assets/fonts/ then uncomment: */
+/*
+@font-face {
+  font-family: "Shamel Sans One";
+  src: url("./assets/fonts/shamel-sans-one-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+*/
+
+/* ============================================================
+   SECTION 5 — Tailwind @theme tokens
+   These turn CSS variables into Tailwind utility classes:
+     text-navy   bg-teal   text-amber   bg-amber-light
+   Use them only when no semantic token (primary / secondary /
+   accent) fits the context — e.g. a one-off decorative dot.
+   ============================================================ */
+@theme {
+  /* Raw brand colours — prefer semantic daisyUI tokens in
+     components; use these when no semantic role applies */
+  --color-navy: #063441;
+  --color-teal: #357382;
+  --color-amber: #e1892f;
+
+  /* Lighter amber for text on navy surfaces:
+     #e1892f alone is 4.96:1 on navy, which drops below WCAG AA
+     as soon as a gradient glow sits behind it. */
+  --color-amber-light: #f0b070;
+
+  /* Global font stack. Shamel covers Arabic, the browser falls
+     back to sans-serif for any Latin or punctuation glyph. */
+  --font-sans: "Shamel Sans One", sans-serif;
+}
+
+/* ============================================================
+   SECTION 6 — Custom utility classes
+   @layer utilities gives these the same specificity as Tailwind
+   utilities, so they can be overridden by arbitrary values like
+   p-[20px] without reaching for !important.
+   ============================================================ */
+@layer utilities {
+  /* Max-width wrapper — consistent horizontal padding scale */
+  .container {
+    @apply mx-auto w-full px-4 sm:px-5 md:px-6 lg:px-0 xl:px-8;
+  }
+
+  /* Shorthand for the most common flexbox centering pattern */
+  .center {
+    @apply flex items-center justify-center;
+  }
+
+  /* Consistent vertical rhythm for every <section> on the page */
+  section {
+    @apply py-8 sm:py-14;
+  }
+
+  /* Highlight the label of the currently selected tab */
+  .tabs input:checked {
+    @apply text-primary;
+  }
+}
