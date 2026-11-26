@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from "react";
+import { Plus, Search, UserRound } from "lucide-react";
+import toast from "react-hot-toast";
+import { toastError } from "../utils/toastError.js";
+import { getUsers, createUser, updateUser } from "../services/usersService.js";
+import Pagination from "../components/ui/Pagination.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
+import TablePanel from "../components/ui/TablePanel.jsx";
+import Status from "../components/ui/Status.jsx";
+import RowActions from "../components/ui/RowActions.jsx";
+import { formatDate, rowNumber } from "../utils/format.js";
+
+const TABS = [
+  { key: "", label: "الكل" },
+  { key: "true", label: "موظفون", filter: "is_staff" },
+  { key: "pending", label: "بانتظار التحقق", filter: "verified" },
+];
+
+export default function Users() {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [count, setCount] = useState(null);
+  const [activeTab, setActiveTab] = useState(0);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ name: "", phone: "", is_staff: false, is_active: true });
+  const [createForm, setCreateForm] = useState({ name: "", phone: "", is_staff: false });
+  const [submitting, setSubmitting] = useState(false);
+  const editModalRef = useRef(null);
+  const createModalRef = useRef(null);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const tab = TABS[activeTab];
+      const params = { page, ...(search ? { search } : {}) };
+      if (tab.filter) params[tab.filter] = tab.key;
+      const data = await getUsers(params);
+      setTotalPages(data?.total_pages ?? 1);
+      setCount(data?.count ?? null);
+      setUsers(data?.results ?? (Array.isArray(data) ? data : []));
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { load(); }, [activeTab, search, page]);
+
+  function openEdit(u) {
+    setEditing(u);
+    setForm({ name: u.name || "", is_active: u.is_active ?? true, notifications_enabled: u.notifications_enabled ?? true });
+    editModalRef.current?.showModal();
+  }
+
+  async function handleEdit(e) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await updateUser(editing.id, form);
+      toast.success("تم تحديث المستخدم");
+      editModalRef.current?.close();
+      load();
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCreate(e) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await createUser(createForm);
+      toast.success("تم إنشاء الحساب");
+      createModalRef.current?.close();
+      setCreateForm({ name: "", phone: "", is_staff: false });
+      load();
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="المستخدمون" subtitle="حسابات العملاء والموظفين">
+        <form onSubmit={(e) => { e.preventDefault(); setSearch(searchInput); setPage(1); }}>
+          <label className="input input-sm flex w-60 items-center gap-2">
+            <Search size={14} className="text-base-content/60" />
+            <input type="search" placeholder="بحث بالاسم أو الجوال..." aria-label="بحث" className="grow"
+              value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+          </label>
+        </form>
+        <button className="btn btn-primary btn-sm" onClick={() => createModalRef.current?.showModal()}>
+          <Plus size={16} /> إضافة مستخدم
+        </button>
+      </PageHeader>
+
+      <div role="tablist" className="tabs tabs-border border-b border-base-300">
+        {TABS.map((t, i) => (
+          <button key={t.label} role="tab" aria-selected={activeTab === i}
+            className={`tab ${activeTab === i ? "tab-active font-semibold" : ""}`}
+            onClick={() => { setActiveTab(i); setPage(1); }}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <TablePanel loading={loading} empty={users.length === 0} emptyTitle="لا يوجد مستخدمون"
+        emptyHint="جرّب بحثاً مختلفاً أو تبويباً آخر."
+        footer={<Pagination page={page} totalPages={totalPages} count={count} onChange={setPage} />}>
+        <table className="data-table">
+          <thead>
+            <tr><th className="cell-index">#</th><th>المستخدم</th><th>الدور</th><th>الوحدة</th><th>الحالة</th><th>آخر دخول</th><th><span className="sr-only">إجراءات</span></th></tr>
+          </thead>
+          <tbody>
+            {users.map((u, index) => (
+              <tr key={u.id}>
+                <td className="cell-index">{rowNumber(index, page)}</td>
+                <td>
+                  <div className="flex items-center gap-3">
+                    <span className="avatar-initial" aria-hidden="true">
+                      {u.name?.trim().charAt(0).toUpperCase() || <UserRound size={16} />}
+                    </span>
+                    <div>
+                      <span className={u.name ? "cell-title" : "cell-title cell-muted"}>{u.name || "بدون اسم"}</span>
+                      <span className="cell-sub"><bdi dir="ltr">{u.phone}</bdi></span>
+                    </div>
+                  </div>
+                </td>
+                <td>{u.is_superuser ? <span className="tag">مدير النظام</span> : u.is_staff ? <span className="tag">موظف</span> : "عميل"}</td>
+                <td className="cell-nowrap">
+                  {!u.unit ? (
+                    <span className="cell-muted">غير مرتبط</span>
+                  ) : (
+                    <Status tone={u.is_verified ? "success" : "warning"}>{u.is_verified ? "مرتبط وموثّق" : "بانتظار التحقق"}</Status>
+                  )}
+                </td>
+                <td><Status tone={u.is_active ? "success" : "danger"}>{u.is_active ? "نشط" : "معطل"}</Status></td>
+                <td className="cell-muted cell-nowrap">{formatDate(u.last_login)}</td>
+                <td className="cell-actions">
+                  <RowActions name={u.name || u.phone} onEdit={() => openEdit(u)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TablePanel>
+
+      {/* Edit Modal */}
+      <dialog ref={editModalRef} className="modal">
+        <div className="modal-box">
+          <h3 className="font-bold text-lg mb-4">تعديل المستخدم</h3>
+          <div className="text-sm text-base-content/60 mb-4 font-mono" dir="ltr">{editing?.phone}</div>
+          <form onSubmit={handleEdit} className="space-y-3">
+            <fieldset className="fieldset">
+              <label className="label">الاسم</label>
+              <input className="input input-bordered w-full" value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+            </fieldset>
+            <label className="label cursor-pointer gap-3 justify-start">
+              <input type="checkbox" className="checkbox checkbox-primary" checked={form.is_active}
+                onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))} />
+              <span>الحساب مفعّل</span>
+            </label>
+            <div className="modal-action">
+              <button type="button" className="btn btn-ghost" onClick={() => editModalRef.current?.close()}>إلغاء</button>
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? <span className="loading loading-spinner loading-sm" /> : "حفظ"}
+              </button>
+            </div>
+          </form>
+        </div>
+        <form method="dialog" className="modal-backdrop"><button>close</button></form>
+      </dialog>
+
+      {/* Create Modal */}
+      <dialog ref={createModalRef} className="modal">
+        <div className="modal-box">
+          <h3 className="font-bold text-lg mb-4">إضافة مستخدم</h3>
+          <form onSubmit={handleCreate} className="space-y-3">
+            <fieldset className="fieldset">
+              <label className="label">رقم الجوال *</label>
+              <input className="input input-bordered w-full" required placeholder="+966512345678"
+                value={createForm.phone} dir="ltr"
+                onChange={(e) => setCreateForm((f) => ({ ...f, phone: e.target.value }))} />
+            </fieldset>
+            <fieldset className="fieldset">
+              <label className="label">الاسم *</label>
+              <input className="input input-bordered w-full" required value={createForm.name}
+                onChange={(e) => setCreateForm((f) => ({ ...f, name: e.target.value }))} />
+            </fieldset>
+            <label className="label cursor-pointer gap-3 justify-start">
+              <input type="checkbox" className="checkbox checkbox-primary" checked={createForm.is_staff}
+                onChange={(e) => setCreateForm((f) => ({ ...f, is_staff: e.target.checked }))} />
+              <span>موظف (يتطلب صلاحية مدير النظام)</span>
+            </label>
+            <div className="modal-action">
+              <button type="button" className="btn btn-ghost" onClick={() => createModalRef.current?.close()}>إلغاء</button>
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? <span className="loading loading-spinner loading-sm" /> : "إنشاء"}
+              </button>
+            </div>
+          </form>
+        </div>
+        <form method="dialog" className="modal-backdrop"><button>close</button></form>
+      </dialog>
+    </div>
+  );
+}

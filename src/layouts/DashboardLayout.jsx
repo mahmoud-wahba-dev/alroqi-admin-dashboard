@@ -1,22 +1,26 @@
 import { Outlet } from "react-router-dom";
 import Navbar from "../components/Navbar.jsx";
 import Sidebar from "../components/Sidebar.jsx";
+import { useSidebarState } from "../utils/useSidebarState.js";
 
-// The frame of the dashboard. It never changes between pages.
 function DashboardLayout() {
+  const [sidebarOpen, setSidebarOpen] = useSidebarState();
+
   return (
     <div className="drawer lg:drawer-open">
-      {/* Hidden checkbox: the Navbar button toggles it to open/close the sidebar */}
-      <input id="dashboard-drawer" type="checkbox" className="drawer-toggle" />
-
-      <div className="drawer-content">
+      <input
+        id="dashboard-drawer"
+        type="checkbox"
+        className="drawer-toggle"
+        checked={sidebarOpen}
+        onChange={(e) => setSidebarOpen(e.target.checked)}
+      />
+      <div className="drawer-content flex min-h-screen min-w-0 flex-col">
         <Navbar />
-        <main className="p-4">
-          {/* The current page (Home, Settings, ...) is rendered here */}
+        <main className="min-w-0 grow p-4 md:p-6">
           <Outlet />
         </main>
       </div>
-
       <Sidebar />
     </div>
   );

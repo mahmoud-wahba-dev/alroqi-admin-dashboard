@@ -80,7 +80,7 @@
      info/success reuse teal; warning reuses orange; error is a warm red */
   --color-info: #357382;
   --color-info-content: #ffffff;
-  --color-success: #357382;
+  --color-success: #1f7a4d;
   --color-success-content: #ffffff;
   --color-warning: #e1892f;
   --color-warning-content: #063441;
@@ -136,7 +136,7 @@
 
   --color-info: #357382;
   --color-info-content: #ffffff;
-  --color-success: #357382;
+  --color-success: #1f7a4d;
   --color-success-content: #ffffff;
   --color-warning: #e1892f;
   --color-warning-content: #063441;
@@ -149,41 +149,6 @@
 
   --menu-active-bg: #e1892f;
 }
-
-/* ============================================================
-   SECTION 4 — Fonts   Shamel Sans One (Arabic)
-   This font covers Arabic glyphs only. Latin letters, numbers
-   and Arabic punctuation (، ؛ ؟) fall back to the system
-   sans-serif — that is expected and correct.
-
-   WHY THE WEIGHTS ARE EXPLICIT:
-   Both font files internally report usWeightClass 400 (a quirk
-   of the FF Shamel family). Without these declarations the
-   browser treats them as duplicates, so font-bold would still
-   render the Book face. Declaring weight: 700 on the second
-   file teaches the browser which file to load for bold text.
-   ============================================================ */
-
-/* Book / Regular (400) — normal body text */
-@font-face {
-  font-family: "Shamel Sans One";
-  src: url("./assets/fonts/shamel-sans-one-book.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap; /* shows fallback text immediately while loading */
-}
-
-/* Bold (700) — headings, labels, highlighted text
-   Add shamel-sans-one-bold.ttf to src/assets/fonts/ then uncomment: */
-/*
-@font-face {
-  font-family: "Shamel Sans One";
-  src: url("./assets/fonts/shamel-sans-one-bold.ttf") format("truetype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-*/
 
 /* ============================================================
    SECTION 5 — Tailwind @theme tokens
@@ -204,9 +169,11 @@
      as soon as a gradient glow sits behind it. */
   --color-amber-light: #f0b070;
 
-  /* Global font stack. Shamel covers Arabic, the browser falls
-     back to sans-serif for any Latin or punctuation glyph. */
-  --font-sans: "Shamel Sans One", sans-serif;
+  /* Background colour of the logo artwork (assets/al-ruqi-mark.jpg) */
+  --color-logo-plate: #0a0a08;
+
+  --font-sans: "Cairo", "Tajawal", sans-serif;
+  --font-tajawal: "Tajawal", sans-serif;
 }
 
 /* ============================================================
@@ -236,3 +203,239 @@
     @apply text-primary;
   }
 }
+
+/* ============================================================
+   SECTION 7 — Data tables
+   One table style for every list. Use <TablePanel> with
+   <table className="data-table">.
+   ============================================================ */
+@layer components {
+  .table-panel {
+    --muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
+    --rule: color-mix(in oklab, var(--color-base-300) 75%, var(--color-base-100));
+    background: var(--color-base-100);
+    border: 1px solid var(--color-base-300);
+    border-radius: 0.875rem;
+    overflow: hidden;
+  }
+
+  /* Same frame as the tables, for other boxed content */
+  .panel {
+    background: var(--color-base-100);
+    border: 1px solid var(--color-base-300);
+    border-radius: 0.875rem;
+    overflow: hidden;
+  }
+  .panel-title {
+    padding: 0.75rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    background: var(--color-base-200);
+    border-bottom: 1px solid var(--color-base-300);
+  }
+
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table th {
+    padding: 0.625rem 0.875rem;
+    text-align: start;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--muted);
+    background: var(--color-base-200);
+    border-bottom: 1px solid var(--color-base-300);
+  }
+  .data-table td {
+    height: 3.5rem;
+    padding: 0.5rem 0.875rem;
+    text-align: start;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--rule);
+  }
+  .data-table :is(th, td):first-child { padding-inline-start: 1.25rem; }
+  .data-table :is(th, td):last-child { padding-inline-end: 1.25rem; }
+  .data-table tbody tr:last-child td { border-bottom: 0; }
+  .data-table tbody tr { transition: background-color 150ms ease-out; }
+  .data-table tbody tr:is(:hover, :focus-within) {
+    background: color-mix(in oklab, var(--color-base-200) 65%, var(--color-base-100));
+  }
+
+  /* Row number column */
+  .data-table .cell-index {
+    width: 1%;
+    padding-inline-end: 0.25rem;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  /* Two-line cell: what the row is, then how to tell it apart */
+  .cell-title { display: block; font-weight: 600; line-height: 1.35; }
+  .cell-sub { display: block; margin-top: 0.125rem; font-size: 0.75rem; line-height: 1.35; color: var(--muted); }
+  .cell-muted { color: var(--muted); }
+  .cell-nowrap { white-space: nowrap; }
+  .cell-actions { width: 1%; white-space: nowrap; }
+  a.cell-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* States are soft chips: tinted fill, dark text and a dot. "Off" states use
+     a hollow dot, so colour is never the only difference.
+     (Not `.status`, which daisyUI already uses.) */
+  .state-label {
+    --dot: color-mix(in oklab, var(--color-base-content) 45%, var(--color-base-100));
+    --ink: color-mix(in oklab, var(--color-base-content) 75%, var(--color-base-100));
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    padding: 0.1875rem 0.6875rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--dot) 30%, var(--color-base-100));
+    background: color-mix(in oklab, var(--dot) 10%, var(--color-base-100));
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .state-label::before {
+    content: "";
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-radius: 999px;
+    background: var(--dot);
+  }
+  .state-label[data-tone="success"] { --dot: var(--color-success); --ink: var(--ink-success); }
+  .state-label[data-tone="warning"] { --dot: var(--color-warning); --ink: var(--ink-warning); }
+  .state-label[data-tone="danger"] { --dot: var(--color-error); --ink: var(--ink-danger); }
+  .state-label[data-tone="info"] { --dot: var(--ink-navy); --ink: var(--ink-navy); }
+  .state-label:not([data-tone])::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--dot);
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--color-base-200);
+    border: 1px solid var(--color-base-300);
+  }
+  /* Row and pager buttons. Edit/view are teal and delete is brick red: a soft
+     tint at rest, solid when pointed at or focused. */
+  .row-action {
+    --action: var(--color-base-content);
+    display: inline-grid;
+    place-items: center;
+    width: 2.125rem;
+    height: 2.125rem;
+    border-radius: 0.625rem;
+    border: 1px solid transparent;
+    color: color-mix(in oklab, var(--action) 70%, var(--color-base-100));
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+  .row-action:hover:not(:disabled) { color: var(--color-base-content); background: var(--color-base-300); }
+  .row-action[data-kind] {
+    color: var(--action);
+    background: color-mix(in oklab, var(--action) 8%, var(--color-base-100));
+    border-color: color-mix(in oklab, var(--action) 22%, var(--color-base-100));
+  }
+  .row-action[data-kind="edit"] { --action: var(--ink-info); }
+  .row-action[data-kind="delete"] { --action: var(--color-error); }
+  .row-action[data-kind]:is(:hover, :focus-visible):not(:disabled) {
+    color: var(--color-base-100);
+    background: var(--action);
+    border-color: var(--action);
+  }
+  .row-action:disabled { opacity: 0.4; }
+  .row-action:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+  .avatar-initial {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--color-secondary-content);
+    background: var(--color-secondary);
+  }
+}
+
+/* Text colours for the state chips: darker shades of each state colour,
+   readable on the matching light tint. */
+:root {
+  --ink-success: #145c39;
+  --ink-warning: #84480a;
+  --ink-danger: #9c2a17;
+  --ink-info: #245b69;
+  --ink-navy: #063441;
+}
+[data-theme="dark"] {
+  --ink-success: #8fd9c1;
+  --ink-warning: #f0b070;
+  --ink-danger: #f5a394;
+  --ink-info: #9fd0dc;
+  --ink-navy: #c5d8de;
+}
+
+@layer base {
+  ::selection { background: color-mix(in oklab, var(--color-primary) 30%, transparent); }
+}
+
+/* Unlayered so it wins over daisyUI, which fades inactive tabs too far to read. */
+.tabs .tab:not(.tab-active, [aria-selected="true"]) {
+  color: color-mix(in oklab, var(--color-base-content) 72%, var(--color-base-100));
+}
+
+/* Form labels at a readable strength */
+.fieldset .label {
+  color: color-mix(in oklab, var(--color-base-content) 78%, var(--color-base-100));
+}
+
+/* ============================================================
+   Sidebar menu: fits the screen height, including when zoomed.
+   Zooming in makes the screen shorter, so the spacing tightens
+   first and the menu scrolls only if it still can't fit.
+   Unlayered so it wins over daisyUI's .menu styles.
+   ============================================================ */
+.sidebar-nav {
+  gap: 0.5rem;
+  padding-block: 1rem;
+}
+.sidebar-nav li > a {
+  padding-block: 0.75rem;
+}
+
+/* Expanded: scroll when needed, never sideways, with a thin scrollbar */
+.drawer-toggle:checked ~ .drawer-side .sidebar-nav {
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--color-base-content) 25%, transparent) transparent;
+}
+
+@media (max-height: 700px) {
+  .sidebar-brand { padding-block: 0.75rem; }
+  .sidebar-nav { gap: 0.125rem; padding-block: 0.5rem; }
+  .sidebar-nav li > a { padding-block: 0.4375rem; }
+}
+
+/* Still too short: the narrow sidebar scrolls without a visible scrollbar,
+   which would otherwise cover the icons. Wheel, touch and keyboard work. */
+@media (max-height: 500px) {
+  .sidebar-brand { padding-block: 0.5rem; }
+  .sidebar-brand img { width: 2rem; height: 2rem; }
+  .drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav {
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+}
+

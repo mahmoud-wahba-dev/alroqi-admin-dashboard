@@ -1,5 +1,124 @@
-function Home() {
-  return <h1 className="text-2xl font-bold">Home</h1>;
-}
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Wrench, Building2, Users, ArrowLeft } from "lucide-react";
+import { getAdminRequests } from "../services/maintenanceService.js";
+import { toastError } from "../utils/toastError.js";
+import TablePanel from "../components/ui/TablePanel.jsx";
+import Status from "../components/ui/Status.jsx";
+import { formatDate, rowNumber } from "../utils/format.js";
+import { REQUEST_STATUS } from "../utils/requestStatus.js";
 
-export default Home;
+const STAT_STATUSES = [
+  { key: "submitted", label: "مُرسل" },
+  { key: "quoted", label: "ينتظر الموافقة" },
+  { key: "in_progress", label: "جارٍ التنفيذ" },
+  { key: "completed", label: "مكتمل" },
+];
+
+const QUICK_LINKS = [
+  { to: "/maintenance", label: "طلبات الصيانة", desc: "مراجعة وإدارة الطلبات", icon: Wrench },
+  { to: "/projects", label: "المشاريع", desc: "إدارة المشاريع والوحدات", icon: Building2 },
+  { to: "/users", label: "المستخدمون", desc: "إدارة حسابات العملاء", icon: Users },
+];
+
+export default function Home() {
+  const [counts, setCounts] = useState({});
+  const [recent, setRecent] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function load() {
+      setLoading(true);
+      try {
+        const fetches = await Promise.allSettled(
+          STAT_STATUSES.map((s) =>
+            getAdminRequests({ status: s.key, page_size: 1 }).then((d) => ({
+              key: s.key,
+              count: d?.count ?? 0,
+            }))
+          )
+        );
+        const countMap = {};
+        fetches.forEach((r) => {
+          if (r.status === "fulfilled") countMap[r.value.key] = r.value.count;
+          else toastError(r.reason);
+        });
+        setCounts(countMap);
+
+        const recentData = await getAdminRequests({ page_size: 5 });
+        setRecent(recentData?.results ?? []);
+      } catch (err) {
+        toastError(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">لوحة التحكم</h1>
+        <p className="text-base-content/70 text-sm mt-1">مرحباً بك في لوحة إدارة الرقي</p>
+      </div>
+
+      {/* Request counts, in one band */}
+      <dl className="panel grid grid-cols-2 gap-px !bg-base-300 lg:grid-cols-4">
+        {STAT_STATUSES.map((s) => (
+          <div key={s.key} className="bg-base-100 px-5 py-4">
+            <dt>
+              <Status tone={REQUEST_STATUS[s.key].tone}>{s.label}</Status>
+            </dt>
+            <dd className="mt-2 text-3xl font-bold tabular-nums">
+              {loading ? <div className="skeleton h-9 w-12" /> : (counts[s.key] ?? "—")}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* Quick links */}
+      <nav aria-label="روابط سريعة" className="panel grid grid-cols-1 gap-px !bg-base-300 sm:grid-cols-3">
+        {QUICK_LINKS.map((item) => (
+          <Link key={item.to} to={item.to} className="group flex items-center gap-3 bg-base-100 px-5 py-3.5 transition-colors hover:bg-base-200">
+            <item.icon size={18} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">{item.label}</span>
+              <span className="block truncate text-xs text-base-content/70">{item.desc}</span>
+            </span>
+            <ArrowLeft size={15} className="shrink-0 text-base-content/50 transition-transform group-hover:-translate-x-0.5" />
+          </Link>
+        ))}
+      </nav>
+
+      {/* Recent requests */}
+      <section className="!py-0">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-semibold">أحدث الطلبات</h2>
+          <Link to="/maintenance" className="btn btn-ghost btn-sm">عرض الكل</Link>
+        </div>
+        <TablePanel loading={loading} empty={recent.length === 0} emptyTitle="لا توجد طلبات حتى الآن">
+          <table className="data-table">
+            <thead>
+              <tr><th className="cell-index">#</th><th>الطلب</th><th>الوحدة</th><th>الحالة</th><th>تاريخ الإرسال</th></tr>
+            </thead>
+            <tbody>
+              {recent.map((r, index) => (
+                <tr key={r.id}>
+                  <td className="cell-index">{rowNumber(index)}</td>
+                  <td className="max-w-80">
+                    <Link to={`/maintenance/${r.id}`} className="cell-title truncate"><bdi>{r.title}</bdi></Link>
+                    <span className="cell-sub"><bdi dir="ltr">{r.reference}</bdi></span>
+                  </td>
+                  <td className="cell-nowrap">{r.unit_label || "—"}</td>
+                  <td><Status tone={REQUEST_STATUS[r.status]?.tone}>{REQUEST_STATUS[r.status]?.label || r.status}</Status></td>
+                  <td className="cell-muted cell-nowrap">{formatDate(r.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TablePanel>
+      </section>
+    </div>
+  );
+}

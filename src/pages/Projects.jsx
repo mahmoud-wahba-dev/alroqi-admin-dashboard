@@ -1,0 +1,221 @@
+import { useEffect, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import toast from "react-hot-toast";
+import { toastError } from "../utils/toastError.js";
+import {
+  getProjects,
+  getProject,
+  createProject,
+  updateProject,
+  deleteProject,
+} from "../services/propertiesService.js";
+import { loadLocalized } from "../utils/localized.js";
+import Pagination from "../components/ui/Pagination.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
+import TablePanel from "../components/ui/TablePanel.jsx";
+import Status from "../components/ui/Status.jsx";
+import RowActions from "../components/ui/RowActions.jsx";
+import { formatDate, rowNumber } from "../utils/format.js";
+
+const EMPTY_FORM = {
+  name_en: "", name_ar: "", description_en: "", description_ar: "",
+  city_en: "", city_ar: "", is_active: true,
+};
+
+export default function Projects() {
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [count, setCount] = useState(null);
+  const [opening, setOpening] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [editing, setEditing] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+  const formModalRef = useRef(null);
+  const deleteModalRef = useRef(null);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const data = await getProjects({ page });
+      setTotalPages(data?.total_pages ?? 1);
+      setCount(data?.count ?? null);
+      setProjects(data?.results ?? (Array.isArray(data) ? data : []));
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { load(); }, [page]);
+
+  function openCreate() {
+    setEditing(null); setForm(EMPTY_FORM);
+    formModalRef.current?.showModal();
+  }
+
+  async function openEdit(row) {
+    setOpening(true);
+    let p;
+    try {
+      p = await loadLocalized((options) => getProject(row.id, options), ["name", "description", "city"]);
+    } catch (err) {
+      toastError(err);
+      return;
+    } finally {
+      setOpening(false);
+    }
+    setEditing(p);
+    setForm({
+      name_en: p.name_en || "", name_ar: p.name_ar || "",
+      description_en: p.description_en || "", description_ar: p.description_ar || "",
+      city_en: p.city_en || "", city_ar: p.city_ar || "",
+      is_active: p.is_active ?? true,
+    });
+    formModalRef.current?.showModal();
+  }
+
+  function set(key) {
+    return (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      if (editing) {
+        await updateProject(editing.id, form);
+        toast.success("تم تحديث المشروع");
+      } else {
+        await createProject(form);
+        toast.success("تم إنشاء المشروع");
+      }
+      formModalRef.current?.close();
+      load();
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDelete() {
+    setSubmitting(true);
+    try {
+      await deleteProject(deleting.id);
+      toast.success("تم حذف المشروع");
+      deleteModalRef.current?.close();
+      setDeleting(null);
+      if (projects.length === 1 && page > 1) setPage(page - 1);
+      else load();
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="المشاريع" subtitle="المشاريع العقارية ومدنها">
+        <button className="btn btn-primary btn-sm" onClick={openCreate} disabled={opening}>
+          <Plus size={16} /> إضافة مشروع
+        </button>
+      </PageHeader>
+
+      <TablePanel loading={loading} empty={projects.length === 0} emptyTitle="لا توجد مشاريع"
+        emptyHint="أضف أول مشروع لتبدأ بإضافة العمارات والوحدات."
+        footer={<Pagination page={page} totalPages={totalPages} count={count} onChange={setPage} />}>
+        <table className="data-table">
+          <thead>
+            <tr><th className="cell-index">#</th><th>المشروع</th><th>المدينة</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
+          </thead>
+          <tbody>
+            {projects.map((p, index) => (
+              <tr key={p.id}>
+                <td className="cell-index">{rowNumber(index, page)}</td>
+                <td>
+                  <span className="cell-title">{p.name_ar || p.name || p.name_en}</span>
+                  {p.name_en && <span className="cell-sub"><bdi dir="ltr">{p.name_en}</bdi></span>}
+                </td>
+                <td>{p.city_ar || p.city || p.city_en || "—"}</td>
+                <td><Status tone={p.is_active ? "success" : undefined}>{p.is_active ? "نشط" : "غير نشط"}</Status></td>
+                <td className="cell-muted cell-nowrap">{formatDate(p.updated_at)}</td>
+                <td className="cell-actions">
+                  <RowActions name={p.name_ar || p.name_en} disabled={opening} onEdit={() => openEdit(p)}
+                    onDelete={() => { setDeleting(p); deleteModalRef.current?.showModal(); }} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TablePanel>
+
+      {/* Form Modal */}
+      <dialog ref={formModalRef} className="modal">
+        <div className="modal-box max-w-lg">
+          <h3 className="font-bold text-lg mb-4">{editing ? "تعديل المشروع" : "إضافة مشروع جديد"}</h3>
+          <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <fieldset className="fieldset">
+                <label className="label">الاسم بالعربية *</label>
+                <input className="input input-bordered w-full" required value={form.name_ar} onChange={set("name_ar")} />
+              </fieldset>
+              <fieldset className="fieldset">
+                <label className="label">الاسم بالإنجليزية *</label>
+                <input className="input input-bordered w-full" required value={form.name_en} onChange={set("name_en")} dir="ltr" />
+              </fieldset>
+              <fieldset className="fieldset">
+                <label className="label">المدينة (عربي)</label>
+                <input className="input input-bordered w-full" value={form.city_ar} onChange={set("city_ar")} />
+              </fieldset>
+              <fieldset className="fieldset">
+                <label className="label">المدينة (إنجليزي)</label>
+                <input className="input input-bordered w-full" value={form.city_en} onChange={set("city_en")} dir="ltr" />
+              </fieldset>
+            </div>
+            <fieldset className="fieldset">
+              <label className="label">الوصف (عربي)</label>
+              <textarea className="textarea textarea-bordered w-full" rows={2} value={form.description_ar} onChange={set("description_ar")} />
+            </fieldset>
+            <fieldset className="fieldset">
+              <label className="label">الوصف (إنجليزي)</label>
+              <textarea className="textarea textarea-bordered w-full" rows={2} value={form.description_en} onChange={set("description_en")} dir="ltr" />
+            </fieldset>
+            <label className="label cursor-pointer gap-3 justify-start">
+              <input type="checkbox" className="checkbox checkbox-primary" checked={form.is_active}
+                onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))} />
+              <span>مشروع نشط</span>
+            </label>
+            <div className="modal-action">
+              <button type="button" className="btn btn-ghost" onClick={() => formModalRef.current?.close()}>إلغاء</button>
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? <span className="loading loading-spinner loading-sm" /> : "حفظ"}
+              </button>
+            </div>
+          </form>
+        </div>
+        <form method="dialog" className="modal-backdrop"><button>close</button></form>
+      </dialog>
+
+      {/* Delete Modal */}
+      <dialog ref={deleteModalRef} className="modal">
+        <div className="modal-box">
+          <h3 className="font-bold text-lg">حذف المشروع</h3>
+          <p className="py-3">هل أنت متأكد من حذف مشروع <strong>{deleting?.name_ar || deleting?.name}</strong>؟</p>
+          <div className="alert alert-warning text-sm mb-3">لا يمكن الحذف إذا كانت هناك عمارات مرتبطة.</div>
+          <div className="modal-action">
+            <form method="dialog"><button className="btn btn-ghost">إلغاء</button></form>
+            <button className="btn btn-error" onClick={handleDelete} disabled={submitting}>
+              {submitting ? <span className="loading loading-spinner loading-sm" /> : "حذف"}
+            </button>
+          </div>
+        </div>
+        <form method="dialog" className="modal-backdrop"><button>close</button></form>
+      </dialog>
+    </div>
+  );
+}

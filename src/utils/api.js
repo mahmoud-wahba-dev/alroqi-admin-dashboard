@@ -1,0 +1,168 @@
+import { getToken, getRefreshToken, saveTokens, clearTokens } from './storage.js';
+import { BASE_URL } from '../config/api.js';
+
+const REFRESH_ENDPOINT = '/api/auth/token/refresh/';
+const EXPIRY_MARGIN_SECONDS = 30;
+
+const SESSION_EXPIRED_MESSAGE = 'انتهت الجلسة، يرجى تحديث رموز الدخول';
+const NETWORK_MESSAGE = 'تعذر الاتصال بالخادم';
+
+async function send(url, options) {
+  try {
+    return await fetch(`${BASE_URL}${url}`, options);
+  } catch {
+    throw new Error(NETWORK_MESSAGE);
+  }
+}
+
+async function readJson(res) {
+  try {
+    return await res.json();
+  } catch {
+    return {}; // empty or non-JSON body
+  }
+}
+
+// ── Token validation ──────────────────────────────────────────
+// True only when the token is a JWT whose `exp` has passed (or is about to).
+// If it can't be decoded, the server decides and a 401 triggers the refresh.
+function isExpired(token) {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(payload));
+    return typeof exp === 'number' && exp - EXPIRY_MARGIN_SECONDS <= Date.now() / 1000;
+  } catch {
+    return false;
+  }
+}
+
+// ── Token refresh ─────────────────────────────────────────────
+async function requestNewToken() {
+  const refresh = getRefreshToken();
+  if (!refresh) throw new Error(SESSION_EXPIRED_MESSAGE);
+
+  const res = await send(REFRESH_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept-Language': 'ar' },
+    body: JSON.stringify({ refresh }),
+  });
+  const body = await readJson(res);
+
+  if (res.status === 400 || res.status === 401) {
+    // Another tab may have replaced the refresh token while we were waiting.
+    if (getRefreshToken() !== refresh && getToken()) return getToken();
+    clearTokens();
+    throw new Error(SESSION_EXPIRED_MESSAGE);
+  }
+  // Server trouble: keep the tokens so a later request can try again.
+  if (!res.ok) throw new Error(`${NETWORK_MESSAGE} (${res.status})`);
+
+  const data = body.data ?? body;
+  const access = data.access ?? data.access_token;
+  if (!access) throw new Error('استجابة غير متوقعة من خدمة تجديد الرمز');
+
+  // The server may also send a new refresh token; if so, store it too.
+  saveTokens({ access_token: access, refresh_token: data.refresh ?? data.refresh_token });
+  return access;
+}
+
+let refreshInFlight = null;
+
+/**
+ * Returns a usable access token. Parallel callers share a single refresh call.
+ *
+ * @param {string|null} staleToken the token that is expired or was rejected
+ */
+function refreshAccessToken(staleToken) {
+  refreshInFlight ??= (async () => {
+    const run = () => {
+      // Someone else may already have refreshed it.
+      const current = getToken();
+      if (current && current !== staleToken && !isExpired(current)) return current;
+      return requestNewToken();
+    };
+    // The lock stops two browser tabs from refreshing at the same time.
+    return navigator.locks ? navigator.locks.request('token-refresh', run) : run();
+  })().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+// ── Requests ──────────────────────────────────────────────────
+function errorMessage(envelope, status) {
+  const first = envelope.errors?.[0];
+  if (first?.message) {
+    const field = first.field && first.field !== 'non_field_errors' ? `${first.field}: ` : '';
+    return `${field}${first.message}`;
+  }
+  return envelope.message || envelope.detail || `خطأ في الاتصال (${status})`;
+}
+
+async function request(endpoint, { method = 'GET', body, headers: extra = {} } = {}) {
+  const call = (token) =>
+    send(endpoint, {
+      method,
+      headers: {
+        'Accept-Language': 'ar',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...extra,
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+
+  let token = getToken();
+  if (getRefreshToken() && (!token || isExpired(token))) {
+    token = await refreshAccessToken(token);
+  }
+
+  let res = await call(token);
+
+  if (res.status === 401) {
+    // Refresh and retry once. A second 401 is reported as an error below.
+    res = await call(await refreshAccessToken(token));
+  }
+
+  if (res.status === 204) return null;
+
+  const envelope = await readJson(res);
+  if (!res.ok) throw new Error(errorMessage(envelope, res.status));
+
+  return envelope.data ?? null;
+}
+
+function buildQuery(params = {}) {
+  const filtered = Object.fromEntries(
+    Object.entries(params).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+  );
+  const qs = new URLSearchParams(filtered).toString();
+  return qs ? `?${qs}` : '';
+}
+
+const get = (endpoint, params, options) =>
+  request(endpoint + (params ? buildQuery(params) : ''), options);
+
+// Loads every page of a list (used by dropdowns). Pages are requested by number
+// because the API's `next` URL is absolute and would bypass the dev proxy.
+async function getAll(endpoint, params = {}) {
+  const items = [];
+  let page = 1;
+  let totalPages;
+  do {
+    const data = await get(endpoint, { ...params, page });
+    if (Array.isArray(data)) return data; // endpoint is not paginated
+    items.push(...(data?.results ?? []));
+    totalPages = data?.total_pages ?? 1;
+    page += 1;
+  } while (page <= totalPages);
+  return items;
+}
+
+export const api = {
+  get,
+  getAll,
+  post: (endpoint, body) => request(endpoint, { method: 'POST', body }),
+  patch: (endpoint, body) => request(endpoint, { method: 'PATCH', body }),
+  del: (endpoint) => request(endpoint, { method: 'DELETE' }),
+};
