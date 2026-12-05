@@ -1,8 +1,8 @@
 import { getToken, getRefreshToken, saveTokens, clearTokens } from './storage.js';
+import { isExpired } from './jwt.js';
 import { BASE_URL } from '../config/api.js';
 
 const REFRESH_ENDPOINT = '/api/auth/token/refresh/';
-const EXPIRY_MARGIN_SECONDS = 30;
 
 const SESSION_EXPIRED_MESSAGE = 'انتهت الجلسة، يرجى تحديث رموز الدخول';
 const NETWORK_MESSAGE = 'تعذر الاتصال بالخادم';
@@ -23,23 +23,13 @@ async function readJson(res) {
   }
 }
 
-// ── Token validation ──────────────────────────────────────────
-// True only when the token is a JWT whose `exp` has passed (or is about to).
-// If it can't be decoded, the server decides and a 401 triggers the refresh.
-function isExpired(token) {
-  try {
-    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const { exp } = JSON.parse(atob(payload));
-    return typeof exp === 'number' && exp - EXPIRY_MARGIN_SECONDS <= Date.now() / 1000;
-  } catch {
-    return false;
-  }
-}
-
 // ── Token refresh ─────────────────────────────────────────────
 async function requestNewToken() {
   const refresh = getRefreshToken();
-  if (!refresh) throw new Error(SESSION_EXPIRED_MESSAGE);
+  if (!refresh) {
+    clearTokens(); // nothing left to renew with: back to the login page
+    throw new Error(SESSION_EXPIRED_MESSAGE);
+  }
 
   const res = await send(REFRESH_ENDPOINT, {
     method: 'POST',
@@ -47,6 +37,9 @@ async function requestNewToken() {
     body: JSON.stringify({ refresh }),
   });
   const body = await readJson(res);
+
+  // The user may have logged out while we were waiting. Don't sign them back in.
+  if (!getRefreshToken()) throw new Error(SESSION_EXPIRED_MESSAGE);
 
   if (res.status === 400 || res.status === 401) {
     // Another tab may have replaced the refresh token while we were waiting.
@@ -99,7 +92,9 @@ function errorMessage(envelope, status) {
   return envelope.message || envelope.detail || `خطأ في الاتصال (${status})`;
 }
 
-async function request(endpoint, { method = 'GET', body, headers: extra = {} } = {}) {
+// `auth: false` is for the login endpoints: no token is sent, and a 401 does not
+// start a token refresh.
+async function request(endpoint, { method = 'GET', body, headers: extra = {}, auth = true } = {}) {
   const call = (token) =>
     send(endpoint, {
       method,
@@ -112,14 +107,14 @@ async function request(endpoint, { method = 'GET', body, headers: extra = {} } =
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
 
-  let token = getToken();
-  if (getRefreshToken() && (!token || isExpired(token))) {
+  let token = auth ? getToken() : null;
+  if (auth && getRefreshToken() && (!token || isExpired(token))) {
     token = await refreshAccessToken(token);
   }
 
   let res = await call(token);
 
-  if (res.status === 401) {
+  if (auth && res.status === 401) {
     // Refresh and retry once. A second 401 is reported as an error below.
     res = await call(await refreshAccessToken(token));
   }
@@ -127,7 +122,12 @@ async function request(endpoint, { method = 'GET', body, headers: extra = {} } =
   if (res.status === 204) return null;
 
   const envelope = await readJson(res);
-  if (!res.ok) throw new Error(errorMessage(envelope, res.status));
+  if (!res.ok) {
+    throw Object.assign(new Error(errorMessage(envelope, res.status)), {
+      status: res.status,
+      detail: envelope.errors?.[0]?.message, // the same text without a field name
+    });
+  }
 
   return envelope.data ?? null;
 }
@@ -162,7 +162,7 @@ async function getAll(endpoint, params = {}) {
 export const api = {
   get,
   getAll,
-  post: (endpoint, body) => request(endpoint, { method: 'POST', body }),
+  post: (endpoint, body, options) => request(endpoint, { ...options, method: 'POST', body }),
   patch: (endpoint, body) => request(endpoint, { method: 'PATCH', body }),
   del: (endpoint) => request(endpoint, { method: 'DELETE' }),
 };

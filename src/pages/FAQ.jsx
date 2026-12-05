@@ -18,9 +18,12 @@ import { loadLocalized } from "../utils/localized.js";
 import Pagination from "../components/ui/Pagination.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
-import { rowNumber } from "../utils/format.js";
+import { formatDateTime, rowNumber } from "../utils/format.js";
 import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
+import SortByUpdated from "../components/ui/SortByUpdated.jsx";
+import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_CAT = { slug: "", name_ar: "", name_en: "", sort_order: 0, is_active: true };
 const EMPTY_Q = { category: "", question_ar: "", question_en: "", answer_ar: "", answer_en: "", sort_order: 0, is_active: true };
@@ -33,6 +36,7 @@ export default function FAQ() {
   const [loadingQs, setLoadingQs] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [sortDir, setSortDir] = useState("desc");
   const [opening, setOpening] = useState(false);
   const latestQuestionsRequest = useRef(0);
   const [tab, setTab] = useState("questions"); // "questions" | "categories"
@@ -72,7 +76,7 @@ export default function FAQ() {
     setLoadingCats(true);
     try {
       const list = await getAdminCategories();
-      setCategories(list);
+      setCategories(sortByUpdatedAt(list, sortDir));
       if (!activeCategory && list.length > 0) setActiveCategory(list[0].id);
     } catch (err) { toastError(err); }
     finally { setLoadingCats(false); }
@@ -83,10 +87,10 @@ export default function FAQ() {
     const requestId = ++latestQuestionsRequest.current;
     setLoadingQs(true);
     try {
-      const params = { page, ...(catId ? { category: catId } : {}) };
+      const params = { page, ordering: orderingParam(sortDir), ...(catId ? { category: catId } : {}) };
       const data = await getAdminQuestions(params);
       if (requestId !== latestQuestionsRequest.current) return;
-      setQuestions(Array.isArray(data) ? data : data?.results ?? []);
+      setQuestions(sortByUpdatedAt(Array.isArray(data) ? data : data?.results ?? [], sortDir));
       setTotalPages(data?.total_pages ?? 1);
     } catch (err) {
       if (requestId === latestQuestionsRequest.current) toastError(err);
@@ -100,16 +104,17 @@ export default function FAQ() {
     setPage(1);
   }
 
-  useEffect(() => { loadCats(); }, []);
-  useEffect(() => { loadQuestions(activeCategory); }, [activeCategory, page]);
+  useEffect(() => { loadCats(); }, [sortDir]);
+  useEffect(() => { loadQuestions(activeCategory); }, [activeCategory, page, sortDir]);
 
   // --- Category CRUD ---
   async function handleCatSubmit(e) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      if (editingCat) { await updateCategory(editingCat.id, catForm); toast.success("تم تحديث الفئة"); }
-      else { await createCategory(catForm); toast.success("تم إنشاء الفئة"); }
+      const payload = pickWritable(catForm, WRITABLE.category);
+      if (editingCat) { await updateCategory(editingCat.id, payload); toast.success("تم تحديث الفئة"); }
+      else { await createCategory(payload); toast.success("تم إنشاء الفئة"); }
       catModalRef.current?.close();
       loadCats();
     } catch (err) { toastError(err); }
@@ -134,7 +139,10 @@ export default function FAQ() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const payload = { ...qForm, category: qForm.category || activeCategory };
+      const payload = pickWritable(
+        { ...qForm, category: qForm.category || activeCategory },
+        WRITABLE.faqQuestion,
+      );
       if (editingQ) { await updateQuestion(editingQ.id, payload); toast.success("تم تحديث السؤال"); }
       else { await createQuestion(payload); toast.success("تم إنشاء السؤال"); }
       qModalRef.current?.close();
@@ -188,6 +196,7 @@ export default function FAQ() {
   return (
     <div className="space-y-5">
       <PageHeader title="الأسئلة الشائعة" subtitle="الأسئلة التي تظهر للعملاء داخل التطبيق">
+        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
         <button className="btn btn-primary btn-sm" disabled={opening} onClick={tab === "questions" ? openCreateQ : openCreateCat}>
           <Plus size={16} /> {tab === "questions" ? "إضافة سؤال" : "إضافة فئة"}
         </button>
@@ -221,7 +230,7 @@ export default function FAQ() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th className="cell-index">#</th><th>السؤال والإجابة</th><th>الفئة</th><th>الحالة</th>
+                  <th className="cell-index">#</th><th>السؤال والإجابة</th><th>الفئة</th><th>الحالة</th><th>آخر تحديث</th>
                   <th><span className="sr-only">إجراءات</span></th>
                 </tr>
               </thead>
@@ -237,6 +246,7 @@ export default function FAQ() {
                     </td>
                     <td className="cell-nowrap">{categoryName(q.category)}</td>
                     <td><Status tone={q.is_active ? "success" : undefined}>{q.is_active ? "نشط" : "مخفي"}</Status></td>
+                    <td className="cell-muted cell-nowrap">{formatDateTime(q.updated_at)}</td>
                     <td className="cell-actions">
                       <RowActions name={q.question_ar || q.question_en} disabled={opening} onEdit={() => openEditQ(q)}
                         onDelete={() => { setDeletingQ(q); qDeleteRef.current?.showModal(); }} />
@@ -254,7 +264,7 @@ export default function FAQ() {
             emptyHint="أضف فئة قبل إضافة الأسئلة.">
         <table className="data-table">
           <thead>
-            <tr><th className="cell-index">#</th><th>الفئة</th><th>المعرف</th><th>الترتيب</th><th>الحالة</th><th><span className="sr-only">إجراءات</span></th></tr>
+            <tr><th className="cell-index">#</th><th>الفئة</th><th>المعرف</th><th>الترتيب</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
           </thead>
           <tbody>
             {categories.map((c, index) => (
@@ -267,6 +277,7 @@ export default function FAQ() {
                 <td><bdi dir="ltr" className="cell-muted">{c.slug}</bdi></td>
                 <td>{c.sort_order ?? "—"}</td>
                 <td><Status tone={c.is_active ? "success" : undefined}>{c.is_active ? "مفعّلة" : "مخفية"}</Status></td>
+                <td className="cell-muted cell-nowrap">{formatDateTime(c.updated_at)}</td>
                 <td className="cell-actions">
                   <RowActions name={c.name_ar || c.name_en} disabled={opening} onEdit={() => openEditCat(c)}
                     onDelete={() => { setDeletingCat(c); catDeleteRef.current?.showModal(); }} />

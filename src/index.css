@@ -370,6 +370,52 @@
   }
 }
 
+/* ============================================================
+   SECTION 8 — Verification code boxes (components/ui/OtpInput)
+   ============================================================ */
+@layer components {
+  .otp-box {
+    display: grid;
+    place-items: center;
+    height: 3.5rem;
+    border-radius: var(--radius-field);
+    border: 1.5px solid color-mix(in oklab, var(--color-base-content) 25%, var(--color-base-100));
+    background: var(--color-base-200);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  .otp-box[data-filled] {
+    border-color: color-mix(in oklab, var(--color-base-content) 55%, var(--color-base-100));
+    background: var(--color-base-100);
+  }
+  .otp-field:focus-within .otp-box[data-active] {
+    border-color: var(--color-accent);
+    background: var(--color-base-100);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 28%, transparent);
+  }
+  /* Typing cursor in the empty box that gets the next digit */
+  .otp-field:focus-within .otp-box[data-active]:not([data-filled])::after {
+    content: "";
+    width: 2px;
+    height: 1.5rem;
+    border-radius: 1px;
+    background: var(--color-primary);
+    animation: otp-caret 1.1s steps(1) infinite;
+  }
+  .otp-field[data-invalid] .otp-box {
+    border-color: var(--color-error);
+  }
+}
+@keyframes otp-caret {
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .otp-field .otp-box::after { animation: none !important; }
+}
+
 /* Text colours for the state chips: darker shades of each state colour,
    readable on the matching light tint. */
 :root {

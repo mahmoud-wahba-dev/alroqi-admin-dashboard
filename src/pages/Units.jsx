@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
 import {
-  getUnits, createUnit, updateUnit, deleteUnit,
+  getUnits, getUnit, createUnit, updateUnit, deleteUnit,
   verifyOwnership, rejectOwnership,
   getAllProjects, getAllBuildings,
 } from "../services/propertiesService.js";
@@ -12,7 +12,10 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
-import { formatNumber, rowNumber } from "../utils/format.js";
+import SortByUpdated from "../components/ui/SortByUpdated.jsx";
+import { formatDateTime, formatNumber, rowNumber } from "../utils/format.js";
+import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const UNIT_TYPES = [
   { value: "apartment", label: "شقة" },
@@ -43,8 +46,10 @@ export default function Units() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [count, setCount] = useState(null);
+  const [sortDir, setSortDir] = useState("desc");
   const [form, setForm] = useState(EMPTY_FORM);
   const [editing, setEditing] = useState(null);
+  const [opening, setOpening] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const formModalRef = useRef(null);
@@ -73,13 +78,13 @@ export default function Units() {
   async function load() {
     setLoading(true);
     try {
-      const params = { page };
+      const params = { page, ordering: orderingParam(sortDir) };
       if (filterBuilding) params.building = filterBuilding;
       else if (filterProject) params.project = filterProject;
       const data = await getUnits(params);
       setTotalPages(data?.total_pages ?? 1);
       setCount(data?.count ?? null);
-      setUnits(data?.results ?? (Array.isArray(data) ? data : []));
+      setUnits(sortByUpdatedAt(data?.results ?? (Array.isArray(data) ? data : []), sortDir));
     } catch (err) {
       toastError(err);
     } finally {
@@ -87,7 +92,7 @@ export default function Units() {
     }
   }
 
-  useEffect(() => { load(); }, [filterProject, filterBuilding, page]);
+  useEffect(() => { load(); }, [filterProject, filterBuilding, page, sortDir]);
 
   function set(key) { return (e) => setForm((f) => ({ ...f, [key]: e.target.value })); }
 
@@ -97,7 +102,17 @@ export default function Units() {
     formModalRef.current?.showModal();
   }
 
-  function openEdit(u) {
+  async function openEdit(row) {
+    setOpening(true);
+    let u;
+    try {
+      u = await getUnit(row.id);
+    } catch (err) {
+      toastError(err);
+      return;
+    } finally {
+      setOpening(false);
+    }
     setEditing(u);
     setForm({
       building: u.building || u.building_id || "",
@@ -117,7 +132,15 @@ export default function Units() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const payload = { ...form, floor: Number(form.floor), bedrooms: Number(form.bedrooms), bathrooms: Number(form.bathrooms) };
+      const payload = pickWritable(
+        {
+          ...form,
+          floor: Number(form.floor),
+          bedrooms: Number(form.bedrooms),
+          bathrooms: Number(form.bathrooms),
+        },
+        WRITABLE.unit,
+      );
       // An empty string is not a valid number, so leave the optional price out when blank.
       if (payload.price === "") delete payload.price;
       if (editing) {
@@ -187,7 +210,8 @@ export default function Units() {
             {filterBuildings.map((b) => <option key={b.id} value={b.id}>{buildingLabel(b)}</option>)}
           </select>
         )}
-        <button className="btn btn-primary btn-sm" onClick={openCreate}>
+        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
+        <button className="btn btn-primary btn-sm" onClick={openCreate} disabled={opening}>
           <Plus size={16} /> إضافة وحدة
         </button>
       </PageHeader>
@@ -199,7 +223,7 @@ export default function Units() {
           <thead>
             <tr>
               <th className="cell-index">#</th>
-              <th>الوحدة</th><th>الطابق</th><th>النوع</th><th>المساحة (م²)</th><th>السعر (ريال)</th><th>الحالة</th><th>الملكية</th>
+              <th>الوحدة</th><th>الطابق</th><th>النوع</th><th>المساحة (م²)</th><th>السعر (ريال)</th><th>الحالة</th><th>الملكية</th><th>آخر تحديث</th>
               <th><span className="sr-only">إجراءات</span></th>
             </tr>
           </thead>
@@ -229,8 +253,9 @@ export default function Units() {
                     </div>
                   )}
                 </td>
+                <td className="cell-muted cell-nowrap">{formatDateTime(u.updated_at)}</td>
                 <td className="cell-actions">
-                  <RowActions name={`الوحدة ${u.number}`} onEdit={() => openEdit(u)}
+                  <RowActions name={`الوحدة ${u.number}`} disabled={opening} onEdit={() => openEdit(u)}
                     onDelete={() => { setDeleting(u); deleteModalRef.current?.showModal(); }} />
                 </td>
               </tr>
@@ -243,6 +268,15 @@ export default function Units() {
       <dialog ref={formModalRef} className="modal">
         <div className="modal-box max-w-lg">
           <h3 className="font-bold text-lg mb-4">{editing ? "تعديل الوحدة" : "إضافة وحدة"}</h3>
+          {editing && (
+            <div className="text-xs text-base-content/60 mb-3 space-y-1">
+              <p>قابل للتعديل عبر الحفظ: العمارة، الرقم، الطابق، النوع، المساحة، السعر، الغرف، الحالة.</p>
+              <p>للقراءة فقط (الـ API يتجاهلها إن أُرسلت): الموقع، تواريخ الإنشاء/التحديث، التحقق من الملكية — تُدار بأزرار تحقق/رفض.</p>
+              {editing.updated_at && (
+                <p>آخر تحديث: <span className="cell-nowrap">{formatDateTime(editing.updated_at)}</span></p>
+              )}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-3">
             <fieldset className="fieldset">
               <label className="label">العمارة *</label>

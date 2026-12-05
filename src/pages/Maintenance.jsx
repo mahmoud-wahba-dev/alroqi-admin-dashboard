@@ -7,8 +7,10 @@ import Pagination from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
-import { formatDate, rowNumber } from "../utils/format.js";
+import SortByUpdated from "../components/ui/SortByUpdated.jsx";
+import { formatDateTime, rowNumber } from "../utils/format.js";
 import { REQUEST_STATUS } from "../utils/requestStatus.js";
+import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
 
 const TABS = [
   { key: "", label: "الكل" },
@@ -31,6 +33,7 @@ export default function Maintenance() {
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
+  const [sortDir, setSortDir] = useState("desc");
 
   useEffect(() => {
     setLoading(true);
@@ -40,9 +43,10 @@ export default function Maintenance() {
       ...(search ? { search } : {}),
       page,
       page_size: 20,
+      ordering: orderingParam(sortDir),
     })
       .then((data) => {
-        setRequests(data?.results ?? []);
+        setRequests(sortByUpdatedAt(data?.results ?? [], sortDir));
         setMeta(data ?? {});
       })
       .catch((err) => {
@@ -51,7 +55,7 @@ export default function Maintenance() {
         toastError(err);
       })
       .finally(() => setLoading(false));
-  }, [activeTab, priority, search, page]);
+  }, [activeTab, priority, search, page, sortDir]);
 
   function handleSearch(e) {
     e.preventDefault();
@@ -90,6 +94,7 @@ export default function Maintenance() {
             />
           </label>
         </form>
+        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
       </PageHeader>
 
       <div className="overflow-x-auto">
@@ -115,7 +120,7 @@ export default function Maintenance() {
           <thead>
             <tr>
               <th className="cell-index">#</th>
-              <th>الطلب</th><th>الفئة</th><th>الوحدة</th><th>الأولوية</th><th>الحالة</th><th>تاريخ الإرسال</th>
+              <th>الطلب</th><th>الفئة</th><th>الوحدة</th><th>الأولوية</th><th>الحالة</th><th>آخر تحديث</th>
               <th><span className="sr-only">عرض</span></th>
             </tr>
           </thead>
@@ -137,7 +142,7 @@ export default function Maintenance() {
                   )}
                 </td>
                 <td><Status tone={REQUEST_STATUS[r.status]?.tone}>{REQUEST_STATUS[r.status]?.label || r.status}</Status></td>
-                <td className="cell-muted cell-nowrap">{formatDate(r.created_at)}</td>
+                <td className="cell-muted cell-nowrap">{formatDateTime(r.updated_at || r.created_at)}</td>
                 <td className="cell-actions">
                   <Link to={`/maintenance/${r.id}`} className="row-action" data-kind="edit" title="عرض الطلب" aria-label={`عرض الطلب ${r.reference}`}>
                     <ChevronLeft size={16} />

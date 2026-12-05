@@ -1,5 +1,8 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "./layouts/DashboardLayout.jsx";
+import { RequireAuth, GuestOnly } from "./components/RouteGuards.jsx";
+import Login from "./pages/Login.jsx";
+import OTP from "./pages/OTP.jsx";
 import Home from "./pages/Home.jsx";
 import Maintenance from "./pages/Maintenance.jsx";
 import MaintenanceDetail from "./pages/MaintenanceDetail.jsx";
@@ -17,21 +20,25 @@ function App() {
     <>
       <Toaster />
       <Routes>
-        {/* Login and OTP are skipped for now (pages/Login.jsx, pages/OTP.jsx). */}
-        <Route index element={<Navigate to="/home" replace />} />
-        <Route path="otp" element={<Navigate to="/home" replace />} />
-        <Route element={<DashboardLayout />}>
-          <Route path="home" element={<Home />} />
-          <Route path="maintenance" element={<Maintenance />} />
-          <Route path="maintenance/:id" element={<MaintenanceDetail />} />
-          <Route path="categories" element={<MaintenanceCategories />} />
-          <Route path="projects" element={<Projects />} />
-          <Route path="buildings" element={<Buildings />} />
-          <Route path="units" element={<Units />} />
-          <Route path="users" element={<Users />} />
-          <Route path="faq" element={<FAQ />} />
-          <Route path="settings" element={<Settings />} />
+        <Route element={<GuestOnly />}>
+          <Route index element={<Login />} />
+          <Route path="otp" element={<OTP />} />
         </Route>
+        <Route element={<RequireAuth />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="home" element={<Home />} />
+            <Route path="maintenance" element={<Maintenance />} />
+            <Route path="maintenance/:id" element={<MaintenanceDetail />} />
+            <Route path="categories" element={<MaintenanceCategories />} />
+            <Route path="projects" element={<Projects />} />
+            <Route path="buildings" element={<Buildings />} />
+            <Route path="units" element={<Units />} />
+            <Route path="users" element={<Users />} />
+            <Route path="faq" element={<FAQ />} />
+            <Route path="settings" element={<Settings />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   );

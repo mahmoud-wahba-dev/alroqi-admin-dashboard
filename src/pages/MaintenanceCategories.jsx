@@ -13,15 +13,19 @@ import { loadLocalized } from "../utils/localized.js";
 import Pagination from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
-import { rowNumber } from "../utils/format.js";
+import { formatDateTime, rowNumber } from "../utils/format.js";
 import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
+import SortByUpdated from "../components/ui/SortByUpdated.jsx";
+import { sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_FORM = { slug: "", name_en: "", name_ar: "", sort_order: 0, is_active: true };
 
 export default function MaintenanceCategories() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [sortDir, setSortDir] = useState("desc");
   const [opening, setOpening] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editing, setEditing] = useState(null);
@@ -34,7 +38,7 @@ export default function MaintenanceCategories() {
     setLoading(true);
     try {
       const data = await getAdminCategories();
-      setCategories(data);
+      setCategories(sortByUpdatedAt(data, sortDir));
     } catch (err) {
       toastError(err);
     } finally {
@@ -42,7 +46,7 @@ export default function MaintenanceCategories() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [sortDir]);
 
   function openCreate() {
     setEditing(null);
@@ -76,11 +80,12 @@ export default function MaintenanceCategories() {
     e.preventDefault();
     setSubmitting(true);
     try {
+      const payload = pickWritable(form, WRITABLE.category);
       if (editing) {
-        await updateCategory(editing.id, form);
+        await updateCategory(editing.id, payload);
         toast.success("تم تحديث الفئة");
       } else {
-        await createCategory(form);
+        await createCategory(payload);
         toast.success("تم إنشاء الفئة");
       }
       formModalRef.current?.close();
@@ -111,6 +116,7 @@ export default function MaintenanceCategories() {
   return (
     <div className="space-y-5">
       <PageHeader title="فئات الصيانة" subtitle="الفئات التي يختار منها العميل عند إرسال طلب">
+        <SortByUpdated value={sortDir} onChange={setSortDir} />
         <button className="btn btn-primary btn-sm" onClick={openCreate} disabled={opening}>
           <Plus size={16} /> إضافة فئة
         </button>
@@ -121,7 +127,7 @@ export default function MaintenanceCategories() {
         footer={<Pagination count={categories.length} />}>
         <table className="data-table">
           <thead>
-            <tr><th className="cell-index">#</th><th>الفئة</th><th>المعرف</th><th>الترتيب</th><th>الحالة</th><th><span className="sr-only">إجراءات</span></th></tr>
+            <tr><th className="cell-index">#</th><th>الفئة</th><th>المعرف</th><th>الترتيب</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
           </thead>
           <tbody>
             {categories.map((cat, index) => (
@@ -134,6 +140,7 @@ export default function MaintenanceCategories() {
                 <td><bdi dir="ltr" className="cell-muted">{cat.slug}</bdi></td>
                 <td>{cat.sort_order ?? "—"}</td>
                 <td><Status tone={cat.is_active ? "success" : undefined}>{cat.is_active ? "مفعّلة" : "مخفية"}</Status></td>
+                <td className="cell-muted cell-nowrap">{formatDateTime(cat.updated_at)}</td>
                 <td className="cell-actions">
                   <RowActions name={cat.name_ar || cat.name_en} disabled={opening} onEdit={() => openEdit(cat)}
                     onDelete={() => { setDeleting(cat); deleteModalRef.current?.showModal(); }} />

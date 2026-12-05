@@ -1,0 +1,27 @@
+/**
+ * Fields the API accepts on write (from OPTIONS). Anything else is read-only
+ * and is silently ignored by the server if sent in the body.
+ */
+export const WRITABLE = {
+  project: ['name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'is_active'],
+  building: ['project', 'number', 'name_en', 'name_ar', 'floors'],
+  // `owner` is writable in OPTIONS but ownership is managed via verify/reject actions.
+  unit: ['building', 'number', 'floor', 'unit_type', 'area', 'bedrooms', 'bathrooms', 'price', 'status'],
+  userCreate: ['phone', 'name', 'is_staff'],
+  // Phone is writable on the API, but the dashboard keeps it locked in the edit UI.
+  userUpdate: ['name', 'is_active', 'notifications_enabled'],
+  category: ['slug', 'name_en', 'name_ar', 'sort_order', 'is_active'],
+  faqQuestion: ['category', 'question_en', 'question_ar', 'answer_en', 'answer_ar', 'sort_order', 'is_active'],
+  appInfo: ['app_name', 'version', 'build', 'calling_version', 'copyright'],
+  supportContact: ['email', 'phone', 'whatsapp'],
+  socialLinks: ['instagram', 'twitter', 'facebook', 'tiktok', 'website'],
+};
+
+/** Keep only keys the API will actually persist. */
+export function pickWritable(payload, keys) {
+  const out = {};
+  for (const key of keys) {
+    if (payload[key] !== undefined) out[key] = payload[key];
+  }
+  return out;
+}

@@ -5,8 +5,10 @@ import { getAdminRequests } from "../services/maintenanceService.js";
 import { toastError } from "../utils/toastError.js";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
-import { formatDate, rowNumber } from "../utils/format.js";
+import SortByUpdated from "../components/ui/SortByUpdated.jsx";
+import { formatDateTime, rowNumber } from "../utils/format.js";
 import { REQUEST_STATUS } from "../utils/requestStatus.js";
+import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
 
 const STAT_STATUSES = [
   { key: "submitted", label: "مُرسل" },
@@ -25,36 +27,43 @@ export default function Home() {
   const [counts, setCounts] = useState({});
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [sortDir, setSortDir] = useState("desc");
 
   useEffect(() => {
-    async function load() {
-      setLoading(true);
-      try {
-        const fetches = await Promise.allSettled(
-          STAT_STATUSES.map((s) =>
-            getAdminRequests({ status: s.key, page_size: 1 }).then((d) => ({
-              key: s.key,
-              count: d?.count ?? 0,
-            }))
-          )
-        );
-        const countMap = {};
-        fetches.forEach((r) => {
-          if (r.status === "fulfilled") countMap[r.value.key] = r.value.count;
-          else toastError(r.reason);
-        });
-        setCounts(countMap);
-
-        const recentData = await getAdminRequests({ page_size: 5 });
-        setRecent(recentData?.results ?? []);
-      } catch (err) {
-        toastError(err);
-      } finally {
-        setLoading(false);
-      }
+    async function loadCounts() {
+      const fetches = await Promise.allSettled(
+        STAT_STATUSES.map((s) =>
+          getAdminRequests({ status: s.key, page_size: 1 }).then((d) => ({
+            key: s.key,
+            count: d?.count ?? 0,
+          }))
+        )
+      );
+      const countMap = {};
+      fetches.forEach((r) => {
+        if (r.status === "fulfilled") countMap[r.value.key] = r.value.count;
+        else toastError(r.reason);
+      });
+      setCounts(countMap);
     }
-    load();
+    loadCounts();
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    getAdminRequests({ page_size: 5, ordering: orderingParam(sortDir) })
+      .then((recentData) => {
+        if (!cancelled) setRecent(sortByUpdatedAt(recentData?.results ?? [], sortDir));
+      })
+      .catch((err) => {
+        if (!cancelled) toastError(err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [sortDir]);
 
   return (
     <div className="space-y-6">
@@ -93,14 +102,17 @@ export default function Home() {
 
       {/* Recent requests */}
       <section className="!py-0">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">أحدث الطلبات</h2>
-          <Link to="/maintenance" className="btn btn-ghost btn-sm">عرض الكل</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <SortByUpdated value={sortDir} onChange={setSortDir} />
+            <Link to="/maintenance" className="btn btn-ghost btn-sm">عرض الكل</Link>
+          </div>
         </div>
         <TablePanel loading={loading} empty={recent.length === 0} emptyTitle="لا توجد طلبات حتى الآن">
           <table className="data-table">
             <thead>
-              <tr><th className="cell-index">#</th><th>الطلب</th><th>الوحدة</th><th>الحالة</th><th>تاريخ الإرسال</th></tr>
+              <tr><th className="cell-index">#</th><th>الطلب</th><th>الوحدة</th><th>الحالة</th><th>آخر تحديث</th></tr>
             </thead>
             <tbody>
               {recent.map((r, index) => (
@@ -112,7 +124,7 @@ export default function Home() {
                   </td>
                   <td className="cell-nowrap">{r.unit_label || "—"}</td>
                   <td><Status tone={REQUEST_STATUS[r.status]?.tone}>{REQUEST_STATUS[r.status]?.label || r.status}</Status></td>
-                  <td className="cell-muted cell-nowrap">{formatDate(r.created_at)}</td>
+                  <td className="cell-muted cell-nowrap">{formatDateTime(r.updated_at || r.created_at)}</td>
                 </tr>
               ))}
             </tbody>

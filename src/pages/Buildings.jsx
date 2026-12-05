@@ -10,8 +10,11 @@ import { loadLocalized } from "../utils/localized.js";
 import Pagination from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
-import { rowNumber } from "../utils/format.js";
+import { formatDateTime, rowNumber } from "../utils/format.js";
 import RowActions from "../components/ui/RowActions.jsx";
+import SortByUpdated from "../components/ui/SortByUpdated.jsx";
+import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_FORM = { project: "", number: "", name_en: "", name_ar: "", floors: 1 };
 
@@ -23,6 +26,7 @@ export default function Buildings() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [count, setCount] = useState(null);
+  const [sortDir, setSortDir] = useState("desc");
   const [opening, setOpening] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editing, setEditing] = useState(null);
@@ -42,11 +46,15 @@ export default function Buildings() {
   async function load() {
     setLoading(true);
     try {
-      const params = { page, ...(filterProject ? { project: filterProject } : {}) };
+      const params = {
+        page,
+        ordering: orderingParam(sortDir),
+        ...(filterProject ? { project: filterProject } : {}),
+      };
       const data = await getBuildings(params);
       setTotalPages(data?.total_pages ?? 1);
       setCount(data?.count ?? null);
-      setBuildings(data?.results ?? (Array.isArray(data) ? data : []));
+      setBuildings(sortByUpdatedAt(data?.results ?? (Array.isArray(data) ? data : []), sortDir));
     } catch (err) {
       toastError(err);
     } finally {
@@ -55,7 +63,7 @@ export default function Buildings() {
   }
 
   useEffect(() => { loadProjects(); }, []);
-  useEffect(() => { load(); }, [filterProject, page]);
+  useEffect(() => { load(); }, [filterProject, page, sortDir]);
 
   function set(key) { return (e) => setForm((f) => ({ ...f, [key]: e.target.value })); }
 
@@ -91,11 +99,15 @@ export default function Buildings() {
     e.preventDefault();
     setSubmitting(true);
     try {
+      const payload = pickWritable(
+        { ...form, floors: Number(form.floors) },
+        WRITABLE.building,
+      );
       if (editing) {
-        await updateBuilding(editing.id, form);
+        await updateBuilding(editing.id, payload);
         toast.success("تم تحديث العمارة");
       } else {
-        await createBuilding(form);
+        await createBuilding(payload);
         toast.success("تم إنشاء العمارة");
       }
       formModalRef.current?.close();
@@ -142,6 +154,7 @@ export default function Buildings() {
             <option key={p.id} value={p.id}>{p.name_ar || p.name}</option>
           ))}
         </select>
+        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
         <button className="btn btn-primary btn-sm" onClick={openCreate} disabled={opening}>
           <Plus size={16} /> إضافة عمارة
         </button>
@@ -152,7 +165,7 @@ export default function Buildings() {
         footer={<Pagination page={page} totalPages={totalPages} count={count} onChange={setPage} />}>
         <table className="data-table">
           <thead>
-            <tr><th className="cell-index">#</th><th>العمارة</th><th>المشروع</th><th>الطوابق</th><th><span className="sr-only">إجراءات</span></th></tr>
+            <tr><th className="cell-index">#</th><th>العمارة</th><th>المشروع</th><th>الطوابق</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
           </thead>
           <tbody>
             {buildings.map((b, index) => {
@@ -166,6 +179,7 @@ export default function Buildings() {
                   </td>
                   <td>{projectName(b.project)}</td>
                   <td>{b.floors ?? "—"}</td>
+                  <td className="cell-muted cell-nowrap">{formatDateTime(b.updated_at)}</td>
                   <td className="cell-actions">
                     <RowActions name={`العمارة ${b.number}`} disabled={opening} onEdit={() => openEdit(b)}
                       onDelete={() => { setDeleting(b); deleteModalRef.current?.showModal(); }} />
@@ -181,6 +195,11 @@ export default function Buildings() {
       <dialog ref={formModalRef} className="modal">
         <div className="modal-box">
           <h3 className="font-bold text-lg mb-4">{editing ? "تعديل العمارة" : "إضافة عمارة"}</h3>
+          {editing && (
+            <p className="text-xs text-base-content/60 mb-3">
+              حقول للقراءة فقط من الـ API: المعرّف، تاريخ الإنشاء، آخر تحديث.
+            </p>
+          )}
           <form onSubmit={handleSubmit} className="space-y-3">
             <fieldset className="fieldset">
               <label className="label">المشروع *</label>

@@ -1,7 +1,9 @@
 import { useId, useRef } from "react";
-import { Link } from "react-router-dom";
-import { ChevronDown, ChevronUp, Settings, UserRound } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ChevronDown, ChevronUp, LogOut, Settings, UserRound } from "lucide-react";
 import { useCurrentUser } from "../utils/useCurrentUser.js";
+import { signOut } from "../services/authService.js";
+import { getSessionUser } from "../utils/storage.js";
 import Status from "./ui/Status.jsx";
 
 const PANEL_WIDTH = 272;
@@ -39,12 +41,20 @@ function Detail({ label, children }) {
  */
 export default function ProfileMenu({ placement }) {
   const { user, failed } = useCurrentUser();
+  const navigate = useNavigate();
   const panelId = useId();
   const buttonRef = useRef(null);
   const inSidebar = placement === "sidebar";
 
-  const name = user ? user.name || user.phone : failed ? "تعذر تحميل الحساب" : "جارٍ التحميل…";
+  // While the profile loads, the name from the login response is shown.
+  const loadingName = getSessionUser()?.name || "جارٍ التحميل…";
+  const name = user ? user.name || user.phone : failed ? "تعذر تحميل الحساب" : loadingName;
   const role = user ? roleLabel(user) : "";
+
+  function logout() {
+    signOut();
+    navigate("/", { replace: true });
+  }
 
   // Places the panel next to the button that opened it.
   function position(event) {
@@ -134,6 +144,14 @@ export default function ProfileMenu({ placement }) {
             <Settings size={15} />
             الإعدادات
           </Link>
+          <button
+            type="button"
+            onClick={logout}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-sm text-(--ink-danger) hover:bg-error/10 focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <LogOut size={15} />
+            تسجيل الخروج
+          </button>
         </div>
       </div>
     </>

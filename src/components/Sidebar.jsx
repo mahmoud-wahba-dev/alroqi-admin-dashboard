@@ -26,7 +26,6 @@ const menuItems = [
   { to: "/settings", label: "الإعدادات", icon: Settings },
 ];
 
-// Logout comes back together with the login flow.
 // The column is exactly one screen tall, so the account stays pinned at the bottom.
 function Sidebar() {
   // On very short screens (for example when zoomed in) the menu scrolls, which

@@ -9,15 +9,21 @@
 
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
 import { loginSchema } from "../schemas/loginSchema.js";
 import { requestOTP } from "../services/authService.js";
+import { recentSend, rememberSend } from "../utils/otpCooldown.js";
+import { toFullPhone } from "../utils/phone.js";
+import AuthLayout from "../components/AuthLayout.jsx";
 import FormField from "../components/ui/FormField.jsx";
+import PhoneField from "../components/ui/PhoneField.jsx";
 
 function Login() {
   const navigate = useNavigate();
+  // Filled in when the user comes back from the code page to change the number
+  const previous = useLocation().state;
 
   const {
     register,
@@ -25,32 +31,44 @@ function Login() {
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: yupResolver(loginSchema),
+    defaultValues: { name: previous?.name ?? "", phone: previous?.phone ?? "" },
   });
 
-  const onSubmit = async ({ name, phone }) => {
+  const onSubmit = async ({ name, phone: localPhone }) => {
+    // The user types the local part; the API gets the full number
+    const phone = toFullPhone(localPhone);
+
+    // Router state keeps the phone out of the URL (more private)
+    const openOtpPage = (serverPhone) =>
+      navigate("/otp", { state: { phone: serverPhone, name } });
+
+    // A code was just sent to this number: don't pay for another one
+    const recent = recentSend(phone);
+    if (recent) {
+      toast("أُرسل رمز إلى هذا الرقم قبل قليل");
+      openOtpPage(recent.phone);
+      return;
+    }
+
     try {
-      await requestOTP({ name, phone });
+      const data = await requestOTP({ name, phone });
+      // The server returns the number in its own format (+966…)
+      const serverPhone = data?.phone ?? phone;
+      rememberSend({ typed: phone, phone: serverPhone });
 
       toast.success("تم إرسال رمز التحقق إلى جوالك");
-
-      // Pass phone via router state — the OTP page reads it with useLocation()
-      // Using state keeps the phone out of the URL (more private)
-      navigate("/otp", { state: { phone, name } });
+      openOtpPage(serverPhone);
     } catch (err) {
-      toast.error(err.message);
+      toast.error(err.detail ?? err.message);
     }
   };
 
   return (
-    <section className="center min-h-screen bg-base-100">
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-        className="bg-base-200 border border-base-300 rounded-box w-xs p-6 flex flex-col gap-3"
-      >
+    <AuthLayout>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-3">
         <div className="mb-2 text-center">
-          <h1 className="text-xl font-bold">تسجيل الدخول</h1>
-          <p className="text-base-content/60 text-sm mt-1">أدخل اسمك ورقم جوالك لاستقبال رمز التحقق</p>
+          <h1 className="text-2xl font-bold">تسجيل الدخول</h1>
+          <p className="mt-2 text-sm text-base-content/70">أدخل اسمك ورقم جوالك لاستقبال رمز التحقق</p>
         </div>
 
         <FormField
@@ -58,34 +76,26 @@ function Login() {
           type="text"
           placeholder="محمد أحمد"
           autoComplete="name"
+          className={`input input-lg w-full text-base ${errors.name ? "input-error" : ""}`}
           error={errors.name}
           {...register("name")}
         />
 
-        <FormField
-          label="رقم الجوال"
-          type="tel"
-          placeholder="0501234567"
-          autoComplete="tel"
-          inputMode="numeric"
-          dir="ltr"  /* phone numbers are always LTR even in RTL layout */
-          error={errors.phone}
-          {...register("phone")}
-        />
+        <PhoneField label="رقم الجوال" error={errors.phone} {...register("phone")} />
 
         <button
           type="submit"
-          className="btn btn-primary mt-2 w-full"
+          className="btn btn-primary btn-lg mt-3 w-full text-base"
           disabled={isSubmitting}
         >
           {isSubmitting ? (
-            <span className="loading loading-spinner loading-sm" />
+            <span className="loading loading-spinner loading-sm" aria-label="جارٍ الإرسال" />
           ) : (
             "إرسال رمز التحقق"
           )}
         </button>
       </form>
-    </section>
+    </AuthLayout>
   );
 }
 

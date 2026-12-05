@@ -15,7 +15,10 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
-import { formatDate, rowNumber } from "../utils/format.js";
+import SortByUpdated from "../components/ui/SortByUpdated.jsx";
+import { formatDateTime, rowNumber } from "../utils/format.js";
+import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_FORM = {
   name_en: "", name_ar: "", description_en: "", description_ar: "",
@@ -28,6 +31,7 @@ export default function Projects() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [count, setCount] = useState(null);
+  const [sortDir, setSortDir] = useState("desc");
   const [opening, setOpening] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editing, setEditing] = useState(null);
@@ -39,10 +43,10 @@ export default function Projects() {
   async function load() {
     setLoading(true);
     try {
-      const data = await getProjects({ page });
+      const data = await getProjects({ page, ordering: orderingParam(sortDir) });
       setTotalPages(data?.total_pages ?? 1);
       setCount(data?.count ?? null);
-      setProjects(data?.results ?? (Array.isArray(data) ? data : []));
+      setProjects(sortByUpdatedAt(data?.results ?? (Array.isArray(data) ? data : []), sortDir));
     } catch (err) {
       toastError(err);
     } finally {
@@ -50,7 +54,7 @@ export default function Projects() {
     }
   }
 
-  useEffect(() => { load(); }, [page]);
+  useEffect(() => { load(); }, [page, sortDir]);
 
   function openCreate() {
     setEditing(null); setForm(EMPTY_FORM);
@@ -86,11 +90,12 @@ export default function Projects() {
     e.preventDefault();
     setSubmitting(true);
     try {
+      const payload = pickWritable(form, WRITABLE.project);
       if (editing) {
-        await updateProject(editing.id, form);
+        await updateProject(editing.id, payload);
         toast.success("تم تحديث المشروع");
       } else {
-        await createProject(form);
+        await createProject(payload);
         toast.success("تم إنشاء المشروع");
       }
       formModalRef.current?.close();
@@ -121,6 +126,7 @@ export default function Projects() {
   return (
     <div className="space-y-5">
       <PageHeader title="المشاريع" subtitle="المشاريع العقارية ومدنها">
+        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
         <button className="btn btn-primary btn-sm" onClick={openCreate} disabled={opening}>
           <Plus size={16} /> إضافة مشروع
         </button>
@@ -143,7 +149,7 @@ export default function Projects() {
                 </td>
                 <td>{p.city_ar || p.city || p.city_en || "—"}</td>
                 <td><Status tone={p.is_active ? "success" : undefined}>{p.is_active ? "نشط" : "غير نشط"}</Status></td>
-                <td className="cell-muted cell-nowrap">{formatDate(p.updated_at)}</td>
+                <td className="cell-muted cell-nowrap">{formatDateTime(p.updated_at)}</td>
                 <td className="cell-actions">
                   <RowActions name={p.name_ar || p.name_en} disabled={opening} onEdit={() => openEdit(p)}
                     onDelete={() => { setDeleting(p); deleteModalRef.current?.showModal(); }} />
@@ -158,6 +164,11 @@ export default function Projects() {
       <dialog ref={formModalRef} className="modal">
         <div className="modal-box max-w-lg">
           <h3 className="font-bold text-lg mb-4">{editing ? "تعديل المشروع" : "إضافة مشروع جديد"}</h3>
+          {editing && (
+            <p className="text-xs text-base-content/60 mb-3">
+              حقول للقراءة فقط من الـ API: المعرّف، تاريخ الإنشاء، آخر تحديث — لا تُرسل في الحفظ.
+            </p>
+          )}
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <fieldset className="fieldset">

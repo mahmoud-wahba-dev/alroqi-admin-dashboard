@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Impeccable (design tool) local files
+.impeccable/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

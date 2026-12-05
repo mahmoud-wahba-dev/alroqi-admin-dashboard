@@ -1,76 +1,42 @@
-// src/services/authService.js
+// OTP login.
 //
-// Real API calls for the OTP auth flow.
+//   1. requestOTP({ name, phone }) → POST /api/auth/otp/request/
+//      Sends a 6-digit SMS and returns { phone } in the server's format.
+//      Each SMS costs money and counts against a limit.
+//   2. verifyOTP({ phone, code })  → POST /api/auth/otp/verify/
+//      Returns the account fields plus access_token and refresh_token.
+//   3. signIn(response)            → stores the session (staff only).
 //
-// FLOW:
-//   1. requestOTP({ name, phone })  → POST /api/auth/otp/request/
-//      Server sends an SMS with a 6-digit code.
-//   2. verifyOTP({ phone, code })   → POST /api/auth/otp/verify/
-//      Server validates the code and returns a token.
-//
-// ERROR HANDLING:
-//   Both functions throw an Error whose .message is an Arabic string
-//   ready to pass straight to toast.error(). The page never needs to
-//   know the HTTP status codes.
+// Errors carry an Arabic message that can go straight to toast.error().
+// Token refresh lives in utils/api.js.
 
-import { BASE_URL } from "../config/api.js";
+import { api } from "../utils/api.js";
+import { saveSession, clearTokens } from "../utils/storage.js";
+import { resetCurrentUser } from "../utils/currentUserCache.js";
 
-// ── Shared fetch helper ────────────────────────────────────────
-// Sends a JSON POST, throws if the status is not 2xx.
-async function post(endpoint, body) {
-  const res = await fetch(`${BASE_URL}${endpoint}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+const PUBLIC = { auth: false };
 
-  // Try to read JSON even on error (the server usually sends a message)
-  let data = {};
-  try {
-    data = await res.json();
-  } catch {
-    // response body was empty or not JSON — that's fine
+export const requestOTP = ({ name, phone }) =>
+  api.post("/api/auth/otp/request/", { name, phone }, PUBLIC);
+
+export const verifyOTP = ({ phone, code }) =>
+  api.post("/api/auth/otp/verify/", { phone, code }, PUBLIC);
+
+// The backend lets any phone number verify, so the dashboard checks the role.
+export function signIn(session) {
+  if (!session?.access_token || !session?.refresh_token) {
+    throw new Error("استجابة غير متوقعة من خدمة تسجيل الدخول");
   }
-
-  if (!res.ok) {
-    // Try common error field names from Django REST Framework and others
-    const msg =
-      data.detail ||      // DRF default
-      data.message ||     // custom
-      data.error ||       // custom
-      data.non_field_errors?.[0] ||  // DRF serializer
-      `خطأ في الاتصال (${res.status})`;
-
-    throw new Error(msg);
+  if (!session.is_staff) {
+    throw Object.assign(new Error("ليس لديك صلاحية الدخول إلى لوحة التحكم"), { status: 403 });
   }
-
-  return data;
+  resetCurrentUser();
+  saveSession(session);
 }
 
-// ── Step 1: request OTP ───────────────────────────────────────
-/**
- * Sends a POST to /api/auth/otp/request/ with { name, phone }.
- * Server sends an SMS to the given phone number.
- *
- * @param {{ name: string, phone: string }} params
- * @throws {Error} Arabic message on failure
- */
-export async function requestOTP({ name, phone }) {
-  return post("/api/auth/otp/request/", { name, phone });
-}
-
-// ── Step 2: verify OTP ────────────────────────────────────────
-/**
- * Sends a POST to /api/auth/otp/verify/ with { phone, code }.
- * Returns the server response which should contain a token.
- *
- * @param {{ phone: string, code: string }} params
- * @returns {Promise<object>} server response (token, user, etc.)
- * @throws {Error} Arabic message on failure
- *
- * NOTE: Once you share the response format, update saveTokens()
- * in utils/storage.js to extract the right keys.
- */
-export async function verifyOTP({ phone, code }) {
-  return post("/api/auth/otp/verify/", { phone, code });
+// The backend has no logout endpoint, so signing out removes the session from
+// this browser only.
+export function signOut() {
+  resetCurrentUser();
+  clearTokens();
 }

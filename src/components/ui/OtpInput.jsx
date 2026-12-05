@@ -1,118 +1,93 @@
 // src/components/ui/OtpInput.jsx
 //
-// 6-box OTP input styled with daisyUI.
-//
-// FEATURES:
-//   • Auto-advances to the next box on digit entry
-//   • Backspace moves back to the previous box
-//   • Paste: paste all 6 digits at once into any box
-//   • Only accepts digits (0–9)
-//   • Calls onChange(combinedString) so react-hook-form treats it
-//     as a single field value ("123456")
+// Six boxes drawn over ONE real input. Because there is a single input, the
+// browser handles typing, Backspace and SMS autofill, and screen readers hear
+// one field instead of six.
 //
 // HOW TO USE WITH react-hook-form:
 //   <Controller
 //     name="code"
 //     control={control}
 //     render={({ field }) => (
-//       <OtpInput value={field.value} onChange={field.onChange} />
+//       <OtpInput ref={field.ref} value={field.value} onChange={field.onChange} />
 //     )}
 //   />
+//
+// `onComplete` is called when the last digit is filled in.
 
-import { useRef } from "react";
+import { toLatinDigits } from "../../utils/digits.js";
 
 const OTP_LENGTH = 6;
 
-function OtpInput({ value = "", onChange, error }) {
-  // Split the string value into an array of characters for each box
-  const digits = Array.from({ length: OTP_LENGTH }, (_, i) => value[i] ?? "");
-  const inputRefs = useRef([]);
+const clean = (text) => toLatinDigits(text).replace(/\D/g, "").slice(0, OTP_LENGTH);
 
-  // Update one digit, then fire onChange with the full combined string
-  function updateDigit(index, char) {
-    const next = [...digits];
-    next[index] = char;
-    onChange(next.join(""));
+function OtpInput({ ref, value = "", onChange, onComplete, error, readOnly }) {
+  function update(next) {
+    if (next === value) return;
+    onChange(next);
+    if (next.length === OTP_LENGTH) onComplete?.();
   }
 
-  function handleKeyDown(e, index) {
-    if (e.key === "Backspace") {
-      e.preventDefault();
-      if (digits[index]) {
-        // Clear the current box
-        updateDigit(index, "");
-      } else if (index > 0) {
-        // Current box already empty — move back and clear previous
-        inputRefs.current[index - 1]?.focus();
-        updateDigit(index - 1, "");
-      }
+  // A pasted code replaces whatever was typed, even with spaces or text around it
+  function handlePaste(event) {
+    event.preventDefault();
+    const pasted = clean(event.clipboardData.getData("text"));
+    if (pasted && !readOnly) update(pasted);
+  }
+
+  // The boxes show no text cursor position, so the cursor stays at the end.
+  // A selection (for example Select All) is left alone.
+  function keepCursorAtEnd(event) {
+    const input = event.currentTarget;
+    const end = input.value.length;
+    if (input.selectionStart === input.selectionEnd && input.selectionStart !== end) {
+      input.setSelectionRange(end, end);
     }
   }
 
-  function handleChange(e, index) {
-    const raw = e.target.value;
-    // Keep only the last digit typed (in case the browser adds to the value)
-    const digit = raw.replace(/\D/g, "").slice(-1);
-    if (!digit) return;
-
-    updateDigit(index, digit);
-
-    // Auto-advance
-    if (index < OTP_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  }
-
-  function handlePaste(e) {
-    e.preventDefault();
-    // Strip everything that isn't a digit, then take the first OTP_LENGTH chars
-    const pasted = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, OTP_LENGTH);
-
-    if (!pasted) return;
-
-    // Fill as many boxes as we have digits
-    const next = [...digits];
-    pasted.split("").forEach((char, i) => {
-      next[i] = char;
-    });
-    onChange(next.join(""));
-
-    // Focus the box after the last pasted digit
-    const focusIndex = Math.min(pasted.length, OTP_LENGTH - 1);
-    inputRefs.current[focusIndex]?.focus();
-  }
+  const activeIndex = Math.min(value.length, OTP_LENGTH - 1);
 
   return (
-    <div className="flex flex-col items-center gap-2 w-full">
-      {/* OTP boxes — LTR even in RTL layout (digits read left-to-right) */}
-      <div className="flex gap-2 justify-center" dir="ltr">
-        {digits.map((digit, index) => (
-          <input
-            key={index}
-            ref={(el) => (inputRefs.current[index] = el)}
-            type="text"
-            inputMode="numeric"
-            maxLength={1}
-            value={digit}
-            onChange={(e) => handleChange(e, index)}
-            onKeyDown={(e) => handleKeyDown(e, index)}
-            onPaste={handlePaste}
-            // Select the text on focus so re-typing replaces it cleanly
-            onFocus={(e) => e.target.select()}
-            className={`input w-12 h-12 text-center text-xl font-bold ${
-              error ? "input-error" : ""
-            }`}
-            aria-label={`الرقم ${index + 1} من رمز التحقق`}
-          />
-        ))}
+    <div className="flex w-full flex-col gap-2">
+      {/* Digits read left to right, also in a right-to-left page */}
+      <div className="otp-field relative" dir="ltr" data-invalid={error ? "" : undefined}>
+        <input
+          ref={ref}
+          id="otp-code"
+          name="code"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          value={value}
+          readOnly={readOnly}
+          onChange={(e) => update(clean(e.target.value))}
+          onPaste={handlePaste}
+          onSelect={keepCursorAtEnd}
+          aria-label="رمز التحقق المكوّن من 6 أرقام"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "otp-error" : undefined}
+          // Invisible but on top: it receives every click. 16px stops iOS zoom.
+          className="absolute inset-0 z-10 size-full cursor-text text-base opacity-0"
+        />
+        <div className="grid grid-cols-6 gap-1.5 sm:gap-2" aria-hidden="true">
+          {Array.from({ length: OTP_LENGTH }, (_, i) => (
+            <span
+              key={i}
+              className="otp-box"
+              data-filled={value[i] ? "" : undefined}
+              data-active={i === activeIndex ? "" : undefined}
+            >
+              {value[i]}
+            </span>
+          ))}
+        </div>
       </div>
 
-      {/* Error message */}
       {error && (
-        <p className="text-error text-xs">{error.message}</p>
+        <p id="otp-error" role="alert" className="text-center text-sm text-(--ink-danger)">
+          {error.message}
+        </p>
       )}
     </div>
   );

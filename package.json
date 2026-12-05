@@ -7,6 +7,8 @@
     "dev": "vite --open",
     "build": "vite build",
     "lint": "eslint .",
+    "check:api": "node scripts/check-api.mjs",
+    "check:api:crud": "node scripts/check-api.mjs --crud",
     "preview": "vite preview"
   },
   "dependencies": {

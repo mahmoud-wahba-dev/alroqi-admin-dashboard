@@ -8,7 +8,10 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
-import { formatDate, rowNumber } from "../utils/format.js";
+import SortByUpdated from "../components/ui/SortByUpdated.jsx";
+import { formatDateTime, rowNumber } from "../utils/format.js";
+import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const TABS = [
   { key: "", label: "الكل" },
@@ -22,6 +25,7 @@ export default function Users() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [count, setCount] = useState(null);
+  const [sortDir, setSortDir] = useState("desc");
   const [activeTab, setActiveTab] = useState(0);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -36,12 +40,12 @@ export default function Users() {
     setLoading(true);
     try {
       const tab = TABS[activeTab];
-      const params = { page, ...(search ? { search } : {}) };
+      const params = { page, ordering: orderingParam(sortDir), ...(search ? { search } : {}) };
       if (tab.filter) params[tab.filter] = tab.key;
       const data = await getUsers(params);
       setTotalPages(data?.total_pages ?? 1);
       setCount(data?.count ?? null);
-      setUsers(data?.results ?? (Array.isArray(data) ? data : []));
+      setUsers(sortByUpdatedAt(data?.results ?? (Array.isArray(data) ? data : []), sortDir));
     } catch (err) {
       toastError(err);
     } finally {
@@ -49,7 +53,7 @@ export default function Users() {
     }
   }
 
-  useEffect(() => { load(); }, [activeTab, search, page]);
+  useEffect(() => { load(); }, [activeTab, search, page, sortDir]);
 
   function openEdit(u) {
     setEditing(u);
@@ -61,7 +65,7 @@ export default function Users() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await updateUser(editing.id, form);
+      await updateUser(editing.id, pickWritable(form, WRITABLE.userUpdate));
       toast.success("تم تحديث المستخدم");
       editModalRef.current?.close();
       load();
@@ -76,7 +80,7 @@ export default function Users() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      await createUser(createForm);
+      await createUser(pickWritable(createForm, WRITABLE.userCreate));
       toast.success("تم إنشاء الحساب");
       createModalRef.current?.close();
       setCreateForm({ name: "", phone: "", is_staff: false });
@@ -98,6 +102,7 @@ export default function Users() {
               value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
           </label>
         </form>
+        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
         <button className="btn btn-primary btn-sm" onClick={() => createModalRef.current?.showModal()}>
           <Plus size={16} /> إضافة مستخدم
         </button>
@@ -118,7 +123,7 @@ export default function Users() {
         footer={<Pagination page={page} totalPages={totalPages} count={count} onChange={setPage} />}>
         <table className="data-table">
           <thead>
-            <tr><th className="cell-index">#</th><th>المستخدم</th><th>الدور</th><th>الوحدة</th><th>الحالة</th><th>آخر دخول</th><th><span className="sr-only">إجراءات</span></th></tr>
+            <tr><th className="cell-index">#</th><th>المستخدم</th><th>الدور</th><th>الوحدة</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
           </thead>
           <tbody>
             {users.map((u, index) => (
@@ -144,7 +149,7 @@ export default function Users() {
                   )}
                 </td>
                 <td><Status tone={u.is_active ? "success" : "danger"}>{u.is_active ? "نشط" : "معطل"}</Status></td>
-                <td className="cell-muted cell-nowrap">{formatDate(u.last_login)}</td>
+                <td className="cell-muted cell-nowrap">{formatDateTime(u.updated_at || u.last_login)}</td>
                 <td className="cell-actions">
                   <RowActions name={u.name || u.phone} onEdit={() => openEdit(u)} />
                 </td>
@@ -158,7 +163,13 @@ export default function Users() {
       <dialog ref={editModalRef} className="modal">
         <div className="modal-box">
           <h3 className="font-bold text-lg mb-4">تعديل المستخدم</h3>
-          <div className="text-sm text-base-content/60 mb-4 font-mono" dir="ltr">{editing?.phone}</div>
+          <fieldset className="fieldset mb-3">
+            <label className="label">الجوال (غير قابل للتعديل من اللوحة)</label>
+            <input className="input input-bordered w-full" value={editing?.phone || ""} disabled dir="ltr" readOnly />
+          </fieldset>
+          <p className="text-xs text-base-content/60 mb-3">
+            للقراءة فقط: الوحدة، التحقق، آخر دخول، الصلاحيات العليا. التعديل هنا: الاسم، التفعيل، الإشعارات.
+          </p>
           <form onSubmit={handleEdit} className="space-y-3">
             <fieldset className="fieldset">
               <label className="label">الاسم</label>
@@ -169,6 +180,11 @@ export default function Users() {
               <input type="checkbox" className="checkbox checkbox-primary" checked={form.is_active}
                 onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))} />
               <span>الحساب مفعّل</span>
+            </label>
+            <label className="label cursor-pointer gap-3 justify-start">
+              <input type="checkbox" className="checkbox checkbox-primary" checked={form.notifications_enabled ?? true}
+                onChange={(e) => setForm((f) => ({ ...f, notifications_enabled: e.target.checked }))} />
+              <span>الإشعارات مفعّلة</span>
             </label>
             <div className="modal-action">
               <button type="button" className="btn btn-ghost" onClick={() => editModalRef.current?.close()}>إلغاء</button>
