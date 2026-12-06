@@ -348,6 +348,8 @@
   }
   .row-action[data-kind="edit"] { --action: var(--ink-info); }
   .row-action[data-kind="delete"] { --action: var(--color-error); }
+  .row-action[data-kind="verify"] { --action: var(--color-success); }
+  .row-action[data-kind="reject"] { --action: var(--color-error); }
   .row-action[data-kind]:is(:hover, :focus-visible):not(:disabled) {
     color: var(--color-base-100);
     background: var(--action);
@@ -457,8 +459,44 @@
   gap: 0.5rem;
   padding-block: 1rem;
 }
-.sidebar-nav li > a {
+.sidebar-nav li > a,
+.sidebar-nav li > details > summary {
   padding-block: 0.75rem;
+}
+
+/* Group headers: stronger brand navy */
+.sidebar-nav .sidebar-nav-group-label {
+  color: var(--color-secondary);
+  font-weight: 600;
+}
+.sidebar-nav .sidebar-nav-group-label:after {
+  box-shadow: inset 2px 2px var(--color-secondary);
+  opacity: 0.55;
+}
+
+/* Nested links: softer related teal */
+.sidebar-nav .sidebar-nav-child:not(.menu-active) {
+  color: color-mix(in oklab, var(--color-accent) 85%, var(--color-base-content));
+}
+.sidebar-nav .sidebar-nav-group :where(ul)::before {
+  background-color: var(--color-accent);
+  opacity: 0.35;
+}
+
+/* Collapsed rail: hide group headers, flatten children so icons align */
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group > details > summary {
+  display: none;
+}
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group :where(ul) {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group :where(ul)::before {
+  content: none;
+  display: none;
+}
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-child:not(.menu-active) {
+  color: inherit;
 }
 
 /* Expanded: scroll when needed, never sideways, with a thin scrollbar */
@@ -471,7 +509,8 @@
 @media (max-height: 700px) {
   .sidebar-brand { padding-block: 0.75rem; }
   .sidebar-nav { gap: 0.125rem; padding-block: 0.5rem; }
-  .sidebar-nav li > a { padding-block: 0.4375rem; }
+  .sidebar-nav li > a,
+  .sidebar-nav li > details > summary { padding-block: 0.4375rem; }
 }
 
 /* Still too short: the narrow sidebar scrolls without a visible scrollbar,

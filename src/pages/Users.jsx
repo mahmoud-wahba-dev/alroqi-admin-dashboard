@@ -8,6 +8,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
+import OwnershipActions from "../components/ui/OwnershipActions.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { formatDateTime, rowNumber } from "../utils/format.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
@@ -144,8 +145,17 @@ export default function Users() {
                 <td className="cell-nowrap">
                   {!u.unit ? (
                     <span className="cell-muted">غير مرتبط</span>
+                  ) : u.is_verified ? (
+                    <Status tone="success">مرتبط وموثّق</Status>
                   ) : (
-                    <Status tone={u.is_verified ? "success" : "warning"}>{u.is_verified ? "مرتبط وموثّق" : "بانتظار التحقق"}</Status>
+                    <div className="flex items-center gap-2">
+                      <Status tone="warning">بانتظار التحقق</Status>
+                      <OwnershipActions
+                        unitId={typeof u.unit === "object" ? u.unit?.id : u.unit}
+                        name={u.name || u.phone}
+                        onDone={load}
+                      />
+                    </div>
                   )}
                 </td>
                 <td><Status tone={u.is_active ? "success" : "danger"}>{u.is_active ? "نشط" : "معطل"}</Status></td>

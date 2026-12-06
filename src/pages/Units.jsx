@@ -4,7 +4,6 @@ import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
 import {
   getUnits, getUnit, createUnit, updateUnit, deleteUnit,
-  verifyOwnership, rejectOwnership,
   getAllProjects, getAllBuildings,
 } from "../services/propertiesService.js";
 import Pagination from "../components/ui/Pagination.jsx";
@@ -12,6 +11,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
+import OwnershipActions from "../components/ui/OwnershipActions.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { formatDateTime, formatNumber, rowNumber } from "../utils/format.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
@@ -42,6 +42,7 @@ export default function Units() {
   const [buildings, setBuildings] = useState([]);
   const [filterProject, setFilterProject] = useState("");
   const [filterBuilding, setFilterBuilding] = useState("");
+  const [filterOwnership, setFilterOwnership] = useState("");
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -81,6 +82,7 @@ export default function Units() {
       const params = { page, ordering: orderingParam(sortDir) };
       if (filterBuilding) params.building = filterBuilding;
       else if (filterProject) params.project = filterProject;
+      if (filterOwnership) params.ownership = filterOwnership;
       const data = await getUnits(params);
       setTotalPages(data?.total_pages ?? 1);
       setCount(data?.count ?? null);
@@ -92,7 +94,7 @@ export default function Units() {
     }
   }
 
-  useEffect(() => { load(); }, [filterProject, filterBuilding, page, sortDir]);
+  useEffect(() => { load(); }, [filterProject, filterBuilding, filterOwnership, page, sortDir]);
 
   function set(key) { return (e) => setForm((f) => ({ ...f, [key]: e.target.value })); }
 
@@ -175,26 +177,6 @@ export default function Units() {
     }
   }
 
-  async function handleVerify(id) {
-    try {
-      await verifyOwnership(id);
-      toast.success("تم التحقق من الملكية");
-      load();
-    } catch (err) {
-      toastError(err);
-    }
-  }
-
-  async function handleReject(id) {
-    try {
-      await rejectOwnership(id);
-      toast.success("تم رفض الملكية");
-      load();
-    } catch (err) {
-      toastError(err);
-    }
-  }
-
   return (
     <div className="space-y-5">
       <PageHeader title="الوحدات" subtitle="الأسعار والمساحات وحالة البيع وملكية كل وحدة">
@@ -210,6 +192,11 @@ export default function Units() {
             {filterBuildings.map((b) => <option key={b.id} value={b.id}>{buildingLabel(b)}</option>)}
           </select>
         )}
+        <select className="select select-sm w-44" aria-label="الملكية" value={filterOwnership}
+          onChange={(e) => { setFilterOwnership(e.target.value); setPage(1); }}>
+          <option value="">كل الملكيات</option>
+          <option value="pending">بانتظار التحقق</option>
+        </select>
         <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
         <button className="btn btn-primary btn-sm" onClick={openCreate} disabled={opening}>
           <Plus size={16} /> إضافة وحدة
@@ -248,8 +235,7 @@ export default function Units() {
                   ) : (
                     <div className="flex items-center gap-2">
                       <Status tone="warning">بانتظار التحقق</Status>
-                      <button className="btn btn-xs btn-success" onClick={() => handleVerify(u.id)}>تحقق</button>
-                      <button className="btn btn-xs btn-ghost text-error" onClick={() => handleReject(u.id)}>رفض</button>
+                      <OwnershipActions unitId={u.id} name={`الوحدة ${u.number}`} onDone={load} />
                     </div>
                   )}
                 </td>
