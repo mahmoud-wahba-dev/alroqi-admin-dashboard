@@ -7,7 +7,7 @@ import {
   getAllProjects,
 } from "../services/propertiesService.js";
 import { loadLocalized } from "../utils/localized.js";
-import Pagination from "../components/ui/Pagination.jsx";
+import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import { formatDateTime, rowNumber } from "../utils/format.js";
@@ -48,6 +48,7 @@ export default function Buildings() {
     try {
       const params = {
         page,
+        page_size: PAGE_SIZE,
         ordering: orderingParam(sortDir),
         ...(filterProject ? { project: filterProject } : {}),
       };
@@ -162,7 +163,7 @@ export default function Buildings() {
 
       <TablePanel loading={loading} empty={buildings.length === 0} emptyTitle="لا توجد عمارات"
         emptyHint="اختر مشروعاً آخر، أو أضف عمارة جديدة."
-        footer={<Pagination page={page} totalPages={totalPages} count={count} onChange={setPage} />}>
+        footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
             <tr><th className="cell-index">#</th><th>العمارة</th><th>المشروع</th><th>الطوابق</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>

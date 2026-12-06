@@ -6,7 +6,7 @@ import {
   getUnits, getUnit, createUnit, updateUnit, deleteUnit,
   getAllProjects, getAllBuildings,
 } from "../services/propertiesService.js";
-import Pagination from "../components/ui/Pagination.jsx";
+import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
@@ -79,7 +79,7 @@ export default function Units() {
   async function load() {
     setLoading(true);
     try {
-      const params = { page, ordering: orderingParam(sortDir) };
+      const params = { page, page_size: PAGE_SIZE, ordering: orderingParam(sortDir) };
       if (filterBuilding) params.building = filterBuilding;
       else if (filterProject) params.project = filterProject;
       if (filterOwnership) params.ownership = filterOwnership;
@@ -205,7 +205,7 @@ export default function Units() {
 
       <TablePanel loading={loading} empty={units.length === 0} emptyTitle="لا توجد وحدات"
         emptyHint="غيّر المشروع أو العمارة، أو أضف وحدة جديدة."
-        footer={<Pagination page={page} totalPages={totalPages} count={count} onChange={setPage} />}>
+        footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
             <tr>

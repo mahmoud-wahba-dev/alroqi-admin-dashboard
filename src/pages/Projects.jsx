@@ -10,7 +10,7 @@ import {
   deleteProject,
 } from "../services/propertiesService.js";
 import { loadLocalized } from "../utils/localized.js";
-import Pagination from "../components/ui/Pagination.jsx";
+import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
@@ -43,7 +43,7 @@ export default function Projects() {
   async function load() {
     setLoading(true);
     try {
-      const data = await getProjects({ page, ordering: orderingParam(sortDir) });
+      const data = await getProjects({ page, page_size: PAGE_SIZE, ordering: orderingParam(sortDir) });
       setTotalPages(data?.total_pages ?? 1);
       setCount(data?.count ?? null);
       setProjects(sortByUpdatedAt(data?.results ?? (Array.isArray(data) ? data : []), sortDir));
@@ -134,7 +134,7 @@ export default function Projects() {
 
       <TablePanel loading={loading} empty={projects.length === 0} emptyTitle="لا توجد مشاريع"
         emptyHint="أضف أول مشروع لتبدأ بإضافة العمارات والوحدات."
-        footer={<Pagination page={page} totalPages={totalPages} count={count} onChange={setPage} />}>
+        footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
             <tr><th className="cell-index">#</th><th>المشروع</th><th>المدينة</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>

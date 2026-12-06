@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Search, ChevronLeft } from "lucide-react";
 import { getAdminRequests } from "../services/maintenanceService.js";
 import { toastError } from "../utils/toastError.js";
-import Pagination from "../components/ui/Pagination.jsx";
+import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
@@ -42,7 +42,7 @@ export default function Maintenance() {
       ...(priority ? { priority } : {}),
       ...(search ? { search } : {}),
       page,
-      page_size: 20,
+      page_size: PAGE_SIZE,
       ordering: orderingParam(sortDir),
     })
       .then((data) => {
@@ -115,7 +115,7 @@ export default function Maintenance() {
 
       <TablePanel loading={loading} empty={requests.length === 0} emptyTitle="لا توجد طلبات"
         emptyHint="لا يوجد ما يطابق الحالة أو البحث الحالي."
-        footer={<Pagination page={page} totalPages={meta.total_pages} count={meta.count} pageSize={20} onChange={setPage} />}>
+        footer={<Pagination page={page} totalPages={meta.total_pages} count={meta.count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
             <tr>

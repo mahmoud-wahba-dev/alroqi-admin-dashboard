@@ -3,7 +3,7 @@ import { Plus, Search, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
 import { getUsers, createUser, updateUser } from "../services/usersService.js";
-import Pagination from "../components/ui/Pagination.jsx";
+import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
@@ -41,7 +41,7 @@ export default function Users() {
     setLoading(true);
     try {
       const tab = TABS[activeTab];
-      const params = { page, ordering: orderingParam(sortDir), ...(search ? { search } : {}) };
+      const params = { page, page_size: PAGE_SIZE, ordering: orderingParam(sortDir), ...(search ? { search } : {}) };
       if (tab.filter) params[tab.filter] = tab.key;
       const data = await getUsers(params);
       setTotalPages(data?.total_pages ?? 1);
@@ -121,7 +121,7 @@ export default function Users() {
 
       <TablePanel loading={loading} empty={users.length === 0} emptyTitle="لا يوجد مستخدمون"
         emptyHint="جرّب بحثاً مختلفاً أو تبويباً آخر."
-        footer={<Pagination page={page} totalPages={totalPages} count={count} onChange={setPage} />}>
+        footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
             <tr><th className="cell-index">#</th><th>المستخدم</th><th>الدور</th><th>الوحدة</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>

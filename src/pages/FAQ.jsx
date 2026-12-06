@@ -3,7 +3,8 @@ import { Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
 import {
-  getFaqCategories as getAdminCategories,
+  getFaqCategories,
+  getAllFaqCategories,
   getFaqCategory as getCategory,
   getFaqQuestion as getQuestion,
   createFaqCategory as createCategory,
@@ -15,7 +16,7 @@ import {
   deleteFaqQuestion as deleteQuestion,
 } from "../services/faqService.js";
 import { loadLocalized } from "../utils/localized.js";
-import Pagination from "../components/ui/Pagination.jsx";
+import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { formatDateTime, rowNumber } from "../utils/format.js";
@@ -29,6 +30,7 @@ const EMPTY_CAT = { slug: "", name_ar: "", name_en: "", sort_order: 0, is_active
 const EMPTY_Q = { category: "", question_ar: "", question_en: "", answer_ar: "", answer_en: "", sort_order: 0, is_active: true };
 
 export default function FAQ() {
+  const [allCategories, setAllCategories] = useState([]);
   const [categories, setCategories] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [activeCategory, setActiveCategory] = useState(null);
@@ -36,6 +38,10 @@ export default function FAQ() {
   const [loadingQs, setLoadingQs] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [count, setCount] = useState(null);
+  const [catPage, setCatPage] = useState(1);
+  const [catTotalPages, setCatTotalPages] = useState(1);
+  const [catCount, setCatCount] = useState(null);
   const [sortDir, setSortDir] = useState("desc");
   const [opening, setOpening] = useState(false);
   const latestQuestionsRequest = useRef(0);
@@ -68,18 +74,36 @@ export default function FAQ() {
   }
 
   function categoryName(id) {
-    const c = categories.find((item) => item.id === id);
+    const c = allCategories.find((item) => item.id === id);
     return c?.name_ar || c?.name || c?.name_en || "—";
   }
 
-  async function loadCats() {
+  async function loadAllCats() {
+    try {
+      const list = await getAllFaqCategories();
+      setAllCategories(list);
+      if (!activeCategory && list.length > 0) setActiveCategory(list[0].id);
+    } catch (err) {
+      toastError(err);
+    }
+  }
+
+  async function loadCatsPage() {
     setLoadingCats(true);
     try {
-      const list = await getAdminCategories();
-      setCategories(sortByUpdatedAt(list, sortDir));
-      if (!activeCategory && list.length > 0) setActiveCategory(list[0].id);
-    } catch (err) { toastError(err); }
-    finally { setLoadingCats(false); }
+      const data = await getFaqCategories({
+        page: catPage,
+        page_size: PAGE_SIZE,
+        ordering: orderingParam(sortDir),
+      });
+      setCatTotalPages(data?.total_pages ?? 1);
+      setCatCount(data?.count ?? null);
+      setCategories(sortByUpdatedAt(data?.results ?? (Array.isArray(data) ? data : []), sortDir));
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setLoadingCats(false);
+    }
   }
 
   async function loadQuestions(catId) {
@@ -87,11 +111,17 @@ export default function FAQ() {
     const requestId = ++latestQuestionsRequest.current;
     setLoadingQs(true);
     try {
-      const params = { page, ordering: orderingParam(sortDir), ...(catId ? { category: catId } : {}) };
+      const params = {
+        page,
+        page_size: PAGE_SIZE,
+        ordering: orderingParam(sortDir),
+        ...(catId ? { category: catId } : {}),
+      };
       const data = await getAdminQuestions(params);
       if (requestId !== latestQuestionsRequest.current) return;
       setQuestions(sortByUpdatedAt(Array.isArray(data) ? data : data?.results ?? [], sortDir));
       setTotalPages(data?.total_pages ?? 1);
+      setCount(data?.count ?? null);
     } catch (err) {
       if (requestId === latestQuestionsRequest.current) toastError(err);
     } finally {
@@ -104,7 +134,8 @@ export default function FAQ() {
     setPage(1);
   }
 
-  useEffect(() => { loadCats(); }, [sortDir]);
+  useEffect(() => { loadAllCats(); }, []);
+  useEffect(() => { loadCatsPage(); }, [catPage, sortDir]);
   useEffect(() => { loadQuestions(activeCategory); }, [activeCategory, page, sortDir]);
 
   // --- Category CRUD ---
@@ -116,7 +147,8 @@ export default function FAQ() {
       if (editingCat) { await updateCategory(editingCat.id, payload); toast.success("تم تحديث الفئة"); }
       else { await createCategory(payload); toast.success("تم إنشاء الفئة"); }
       catModalRef.current?.close();
-      loadCats();
+      loadAllCats();
+      loadCatsPage();
     } catch (err) { toastError(err); }
     finally { setSubmitting(false); }
   }
@@ -129,7 +161,9 @@ export default function FAQ() {
       catDeleteRef.current?.close();
       setDeletingCat(null);
       if (activeCategory === deletingCat.id) selectCategory(null);
-      loadCats();
+      loadAllCats();
+      if (categories.length === 1 && catPage > 1) setCatPage(catPage - 1);
+      else loadCatsPage();
     } catch (err) { toastError(err); }
     finally { setSubmitting(false); }
   }
@@ -196,7 +230,7 @@ export default function FAQ() {
   return (
     <div className="space-y-5">
       <PageHeader title="الأسئلة الشائعة" subtitle="الأسئلة التي تظهر للعملاء داخل التطبيق">
-        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
+        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); setCatPage(1); }} />
         <button className="btn btn-primary btn-sm" disabled={opening} onClick={tab === "questions" ? openCreateQ : openCreateCat}>
           <Plus size={16} /> {tab === "questions" ? "إضافة سؤال" : "إضافة فئة"}
         </button>
@@ -215,7 +249,7 @@ export default function FAQ() {
         <>
           {/* Category filter */}
           <div className="flex flex-wrap gap-2" role="group" aria-label="تصفية حسب الفئة">
-            {[{ id: null, name_ar: "كل الفئات" }, ...categories].map((c) => (
+            {[{ id: null, name_ar: "كل الفئات" }, ...allCategories].map((c) => (
               <button key={c.id ?? "all"} type="button" aria-pressed={activeCategory === c.id}
                 className={`btn btn-sm font-medium ${activeCategory === c.id ? "btn-secondary" : "btn-ghost border-base-300"}`}
                 onClick={() => selectCategory(c.id)}>
@@ -226,7 +260,7 @@ export default function FAQ() {
 
           <TablePanel loading={loadingQs} empty={questions.length === 0} emptyTitle="لا توجد أسئلة"
             emptyHint="اختر فئة أخرى، أو أضف سؤالاً جديداً."
-            footer={<Pagination page={page} totalPages={totalPages} count={totalPages > 1 ? null : questions.length} onChange={setPage} />}>
+            footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
             <table className="data-table">
               <thead>
                 <tr>
@@ -261,7 +295,8 @@ export default function FAQ() {
 
       {tab === "categories" && (
           <TablePanel loading={loadingCats} empty={categories.length === 0} emptyTitle="لا توجد فئات"
-            emptyHint="أضف فئة قبل إضافة الأسئلة.">
+            emptyHint="أضف فئة قبل إضافة الأسئلة."
+            footer={<Pagination page={catPage} totalPages={catTotalPages} count={catCount} pageSize={PAGE_SIZE} onChange={setCatPage} />}>
         <table className="data-table">
           <thead>
             <tr><th className="cell-index">#</th><th>الفئة</th><th>المعرف</th><th>الترتيب</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
@@ -269,7 +304,7 @@ export default function FAQ() {
           <tbody>
             {categories.map((c, index) => (
               <tr key={c.id}>
-                <td className="cell-index">{rowNumber(index)}</td>
+                <td className="cell-index">{rowNumber(index, catPage)}</td>
                 <td>
                   <span className="cell-title">{c.name_ar || c.name || c.name_en}</span>
                   {c.name_en && <span className="cell-sub"><bdi dir="ltr">{c.name_en}</bdi></span>}
@@ -350,7 +385,7 @@ export default function FAQ() {
               <label className="label">الفئة *</label>
               <select className="select select-bordered w-full" required value={qForm.category} onChange={(e) => setQForm((f) => ({ ...f, category: e.target.value }))}>
                 <option value="">اختر فئة</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name_ar || c.name}</option>)}
+                {allCategories.map((c) => <option key={c.id} value={c.id}>{c.name_ar || c.name}</option>)}
               </select>
             </fieldset>
             <fieldset className="fieldset">

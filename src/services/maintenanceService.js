@@ -7,7 +7,8 @@ export const sendQuote = (id, data) => api.post(`/api/maintenance/admin/requests
 export const updateRequestStatus = (id, data) => api.post(`/api/maintenance/admin/requests/${id}/status/`, data);
 
 // Admin categories
-export const getAdminCategories = () => api.getAll('/api/maintenance/admin/categories/');
+export const getAdminCategories = (params) => api.get('/api/maintenance/admin/categories/', params);
+export const getAllAdminCategories = () => api.getAll('/api/maintenance/admin/categories/');
 export const getAdminCategory = (id, options) => api.get(`/api/maintenance/admin/categories/${id}/`, null, options);
 export const createCategory = (data) => api.post('/api/maintenance/admin/categories/', data);
 export const updateCategory = (id, data) => api.patch(`/api/maintenance/admin/categories/${id}/`, data);

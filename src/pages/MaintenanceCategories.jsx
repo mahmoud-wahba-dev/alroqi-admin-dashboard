@@ -10,14 +10,14 @@ import {
   deleteCategory,
 } from "../services/maintenanceService.js";
 import { loadLocalized } from "../utils/localized.js";
-import Pagination from "../components/ui/Pagination.jsx";
+import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import { formatDateTime, rowNumber } from "../utils/format.js";
 import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
-import { sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_FORM = { slug: "", name_en: "", name_ar: "", sort_order: 0, is_active: true };
@@ -25,6 +25,9 @@ const EMPTY_FORM = { slug: "", name_en: "", name_ar: "", sort_order: 0, is_activ
 export default function MaintenanceCategories() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [count, setCount] = useState(null);
   const [sortDir, setSortDir] = useState("desc");
   const [opening, setOpening] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -37,8 +40,14 @@ export default function MaintenanceCategories() {
   async function load() {
     setLoading(true);
     try {
-      const data = await getAdminCategories();
-      setCategories(sortByUpdatedAt(data, sortDir));
+      const data = await getAdminCategories({
+        page,
+        page_size: PAGE_SIZE,
+        ordering: orderingParam(sortDir),
+      });
+      setTotalPages(data?.total_pages ?? 1);
+      setCount(data?.count ?? null);
+      setCategories(sortByUpdatedAt(data?.results ?? (Array.isArray(data) ? data : []), sortDir));
     } catch (err) {
       toastError(err);
     } finally {
@@ -46,7 +55,7 @@ export default function MaintenanceCategories() {
     }
   }
 
-  useEffect(() => { load(); }, [sortDir]);
+  useEffect(() => { load(); }, [page, sortDir]);
 
   function openCreate() {
     setEditing(null);
@@ -105,7 +114,8 @@ export default function MaintenanceCategories() {
       toast.success("تم حذف الفئة");
       deleteModalRef.current?.close();
       setDeleting(null);
-      load();
+      if (categories.length === 1 && page > 1) setPage(page - 1);
+      else load();
     } catch (err) {
       toastError(err);
     } finally {
@@ -116,7 +126,7 @@ export default function MaintenanceCategories() {
   return (
     <div className="space-y-5">
       <PageHeader title="فئات الصيانة" subtitle="الفئات التي يختار منها العميل عند إرسال طلب">
-        <SortByUpdated value={sortDir} onChange={setSortDir} />
+        <SortByUpdated value={sortDir} onChange={(dir) => { setSortDir(dir); setPage(1); }} />
         <button className="btn btn-primary btn-sm" onClick={openCreate} disabled={opening}>
           <Plus size={16} /> إضافة فئة
         </button>
@@ -124,7 +134,7 @@ export default function MaintenanceCategories() {
 
       <TablePanel loading={loading} empty={categories.length === 0} emptyTitle="لا توجد فئات"
         emptyHint="أضف فئة ليتمكن العملاء من إرسال طلبات الصيانة."
-        footer={<Pagination count={categories.length} />}>
+        footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
             <tr><th className="cell-index">#</th><th>الفئة</th><th>المعرف</th><th>الترتيب</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
@@ -132,7 +142,7 @@ export default function MaintenanceCategories() {
           <tbody>
             {categories.map((cat, index) => (
               <tr key={cat.id}>
-                <td className="cell-index">{rowNumber(index)}</td>
+                <td className="cell-index">{rowNumber(index, page)}</td>
                 <td>
                   <span className="cell-title">{cat.name_ar || cat.name || cat.name_en}</span>
                   {cat.name_en && <span className="cell-sub"><bdi dir="ltr">{cat.name_en}</bdi></span>}

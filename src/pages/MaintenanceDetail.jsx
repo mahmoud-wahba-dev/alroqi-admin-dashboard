@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
 import Status from "../components/ui/Status.jsx";
+import StatusTimeline from "../components/ui/StatusTimeline.jsx";
 import { formatDateTime, formatNumber } from "../utils/format.js";
 import { REQUEST_STATUS } from "../utils/requestStatus.js";
 import { getAdminRequest, sendQuote, updateRequestStatus } from "../services/maintenanceService.js";
@@ -131,7 +132,7 @@ export default function MaintenanceDetail() {
   const nextOptions = NEXT_STATUSES[request.status] ?? [];
 
   return (
-    <div className="space-y-5 max-w-4xl">
+    <div className="space-y-5 max-w-screen-lg mx-auto">
       {/* Back + header */}
       <div className="flex items-start gap-3 flex-wrap">
         <button onClick={() => navigate("/maintenance")} className="btn btn-ghost btn-sm mt-0.5">
@@ -205,21 +206,7 @@ export default function MaintenanceDetail() {
         </div>
       </div>
 
-      {/* Status history */}
-      {request.history?.length > 0 && (
-        <div className="panel">
-          <h2 className="panel-title">سجل الحالات</h2>
-          <ol>
-            {request.history.map((h, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-3 border-b border-base-200 px-5 py-3 text-sm last:border-0">
-                <span className="w-6 tabular-nums text-base-content/70">{i + 1}</span>
-                <Status tone={REQUEST_STATUS[h.to_status]?.tone}>{STATUS_LABEL[h.to_status] || h.to_status}</Status>
-                <span className="ms-auto text-base-content/70">{formatDateTime(h.created_at)}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      <StatusTimeline history={request.history} labels={STATUS_LABEL} />
 
       {/* Send Quote Modal */}
       <dialog ref={quoteModalRef} className="modal">

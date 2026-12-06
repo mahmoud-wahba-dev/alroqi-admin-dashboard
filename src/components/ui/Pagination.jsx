@@ -1,6 +1,6 @@
 import { ChevronRight, ChevronLeft } from "lucide-react";
 
-const PAGE_SIZE = 20;
+export const PAGE_SIZE = 20;
 
 // Footer for paginated lists: how many records there are, and page buttons
 // when there is more than one page.

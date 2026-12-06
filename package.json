@@ -9,12 +9,15 @@
     "lint": "eslint .",
     "check:api": "node scripts/check-api.mjs",
     "check:api:crud": "node scripts/check-api.mjs --crud",
+    "check:flow": "node scripts/check-flow.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^7.0.8",
     "@tailwindcss/vite": "^4.3.5",
     "daisyui": "^5.8.1",
+    "gsap": "^3.15.1",
     "lucide-react": "^1.77.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
