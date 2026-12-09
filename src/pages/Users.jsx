@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Search, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
@@ -20,14 +21,21 @@ const TABS = [
   { key: "pending", label: "بانتظار التحقق", filter: "verified" },
 ];
 
+function tabIndexFromParams(params) {
+  if (params.get("verified") === "pending") return 2;
+  if (params.get("is_staff") === "true") return 1;
+  return 0;
+}
+
 export default function Users() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [count, setCount] = useState(null);
   const [sortDir, setSortDir] = useState("desc");
-  const [activeTab, setActiveTab] = useState(0);
+  const [activeTab, setActiveTab] = useState(() => tabIndexFromParams(searchParams));
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null);
@@ -36,6 +44,18 @@ export default function Users() {
   const [submitting, setSubmitting] = useState(false);
   const editModalRef = useRef(null);
   const createModalRef = useRef(null);
+
+  useEffect(() => {
+    setActiveTab(tabIndexFromParams(searchParams));
+  }, [searchParams]);
+
+  function selectTab(index) {
+    setActiveTab(index);
+    setPage(1);
+    const tab = TABS[index];
+    if (!tab.filter) setSearchParams({}, { replace: true });
+    else setSearchParams({ [tab.filter]: tab.key }, { replace: true });
+  }
 
   async function load() {
     setLoading(true);
@@ -113,14 +133,17 @@ export default function Users() {
         {TABS.map((t, i) => (
           <button key={t.label} role="tab" aria-selected={activeTab === i}
             className={`tab ${activeTab === i ? "tab-active font-semibold" : ""}`}
-            onClick={() => { setActiveTab(i); setPage(1); }}>
+            onClick={() => selectTab(i)}>
             {t.label}
           </button>
         ))}
       </div>
 
-      <TablePanel loading={loading} empty={users.length === 0} emptyTitle="لا يوجد مستخدمون"
-        emptyHint="جرّب بحثاً مختلفاً أو تبويباً آخر."
+      <TablePanel loading={loading} empty={users.length === 0}
+        emptyTitle={TABS[activeTab]?.filter === "verified" ? "لا توجد طلبات ملكية بانتظار التحقق" : "لا يوجد مستخدمون"}
+        emptyHint={TABS[activeTab]?.filter === "verified"
+          ? "عندما يربط عميل وحدة بحسابه ستظهر هنا للموافقة أو الرفض."
+          : "جرّب بحثاً مختلفاً أو تبويباً آخر."}
         footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>

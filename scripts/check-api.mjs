@@ -340,6 +340,9 @@ async function main() {
       await checkAction(token, `/api/units/${unitId}/${action}/`, `OPTIONS /api/units/{id}/${action}/`);
     }
   }
+  await checkList(token, '/api/units/?page=1&ownership=pending', {
+    matches: (u) => Boolean(u.owner) && !u.owner_verified_at,
+  });
   await checkOrdering(token, '/api/units/?page=1');
 
   // ── Mutating CRUD (opt-in) ──────────────────────────────────

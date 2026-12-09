@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
@@ -37,12 +38,15 @@ const EMPTY_FORM = { building: "", number: "", floor: 1, unit_type: "apartment",
 const STATUS_TONE = { available: "success", reserved: "warning", sold: "info" };
 
 export default function Units() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [units, setUnits] = useState([]);
   const [projects, setProjects] = useState([]);
   const [buildings, setBuildings] = useState([]);
   const [filterProject, setFilterProject] = useState("");
   const [filterBuilding, setFilterBuilding] = useState("");
-  const [filterOwnership, setFilterOwnership] = useState("");
+  const [filterOwnership, setFilterOwnership] = useState(() =>
+    searchParams.get("ownership") === "pending" ? "pending" : ""
+  );
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -61,6 +65,17 @@ export default function Units() {
     getAllProjects().then(setProjects).catch(toastError);
     getAllBuildings().then(setBuildings).catch(toastError);
   }, []);
+
+  useEffect(() => {
+    setFilterOwnership(searchParams.get("ownership") === "pending" ? "pending" : "");
+  }, [searchParams]);
+
+  function changeOwnershipFilter(value) {
+    setFilterOwnership(value);
+    setPage(1);
+    if (value === "pending") setSearchParams({ ownership: "pending" }, { replace: true });
+    else setSearchParams({}, { replace: true });
+  }
 
   const filterBuildings = filterProject ? buildings.filter((b) => b.project === filterProject) : [];
 
@@ -193,7 +208,7 @@ export default function Units() {
           </select>
         )}
         <select className="select select-sm w-44" aria-label="الملكية" value={filterOwnership}
-          onChange={(e) => { setFilterOwnership(e.target.value); setPage(1); }}>
+          onChange={(e) => changeOwnershipFilter(e.target.value)}>
           <option value="">كل الملكيات</option>
           <option value="pending">بانتظار التحقق</option>
         </select>
@@ -203,8 +218,11 @@ export default function Units() {
         </button>
       </PageHeader>
 
-      <TablePanel loading={loading} empty={units.length === 0} emptyTitle="لا توجد وحدات"
-        emptyHint="غيّر المشروع أو العمارة، أو أضف وحدة جديدة."
+      <TablePanel loading={loading} empty={units.length === 0}
+        emptyTitle={filterOwnership === "pending" ? "لا توجد طلبات ملكية بانتظار التحقق" : "لا توجد وحدات"}
+        emptyHint={filterOwnership === "pending"
+          ? "عندما يربط عميل وحدة بحسابه ستظهر هنا للموافقة أو الرفض."
+          : "غيّر المشروع أو العمارة، أو أضف وحدة جديدة."}
         footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
@@ -231,7 +249,7 @@ export default function Units() {
                   {!u.owner ? (
                     <span className="cell-muted">—</span>
                   ) : u.owner_verified_at ? (
-                    <Status tone="success">موثّقة</Status>
+                    <Status tone="success">مرتبط وموثّق</Status>
                   ) : (
                     <div className="flex items-center gap-2">
                       <Status tone="warning">بانتظار التحقق</Status>
