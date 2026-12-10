@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import DashboardLayout from "./layouts/DashboardLayout.jsx";
 import { RequireAuth, GuestOnly } from "./components/RouteGuards.jsx";
 import Login from "./pages/Login.jsx";
@@ -13,6 +13,7 @@ import Units from "./pages/Units.jsx";
 import Users from "./pages/Users.jsx";
 import FAQ from "./pages/FAQ.jsx";
 import Settings from "./pages/Settings.jsx";
+import NotFound from "./pages/NotFound.jsx";
 import Toaster from "./components/ui/Toaster.jsx";
 
 function App() {
@@ -38,7 +39,7 @@ function App() {
             <Route path="settings" element={<Settings />} />
           </Route>
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </>
   );
