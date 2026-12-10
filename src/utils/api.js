@@ -4,7 +4,7 @@ import { BASE_URL } from '../config/api.js';
 
 const REFRESH_ENDPOINT = '/api/auth/token/refresh/';
 
-const SESSION_EXPIRED_MESSAGE = 'انتهت الجلسة، يرجى تحديث رموز الدخول';
+const SESSION_EXPIRED_MESSAGE = 'انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى';
 const NETWORK_MESSAGE = 'تعذر الاتصال بالخادم';
 
 async function send(url, options) {

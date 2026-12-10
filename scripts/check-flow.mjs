@@ -2,7 +2,8 @@
 //
 //   npm run check:flow
 //
-// Uses VITE_DEV_REFRESH_TOKEN from .env.local (same account is staff + unit owner).
+// Set VITE_DEV_REFRESH_TOKEN in the shell env (same account is staff + unit owner).
+// An optional .env.local is still read if present, but is not required.
 // Creates a temporary request, walks submitted → quoted → accepted → scheduled →
 // in_progress → completed, then checks customer GET + notifications list.
 // OTP endpoints are never called. Tokens are never printed.

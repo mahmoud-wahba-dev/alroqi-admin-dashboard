@@ -3,7 +3,8 @@
 //   npm run check:api          # read-only: GET + OPTIONS (+ token refresh)
 //   npm run check:api:crud     # also runs create → read → update → delete
 //
-// Needs VITE_DEV_REFRESH_TOKEN (or VITE_DEV_ACCESS_TOKEN) in .env.local.
+// Set VITE_DEV_REFRESH_TOKEN (or VITE_DEV_ACCESS_TOKEN) in the shell env.
+// An optional .env.local is still read if present, but is not required.
 // OTP endpoints are always blocked. CRUD creates temporary records tagged
 // with a CRUD-TEST marker and deletes them afterward. Tokens and record
 // contents are never printed.
@@ -87,7 +88,7 @@ async function accessToken() {
     const access = data.access ?? data.access_token;
     if (res.status === 200 && access) {
       const next = data.refresh ?? data.refresh_token;
-      const note = next && next !== refresh ? 'ROTATED: put the new one in .env.local' : 'not rotated';
+      const note = next && next !== refresh ? 'ROTATED: export the new refresh token in the shell env' : 'not rotated';
       report('PASS', `POST ${REFRESH_PATH}`, `new access token (fields: ${Object.keys(data).join(', ')}); refresh token ${note}`);
       return access;
     }
@@ -283,7 +284,7 @@ async function main() {
   const token = await accessToken();
   const me = token ? await checkRecord(token, '/api/auth/me/') : null;
   if (!me) {
-    console.log('\nNo valid session. Put fresh tokens in .env.local and run again.');
+    console.log('\nNo valid session. Export a fresh VITE_DEV_REFRESH_TOKEN (or VITE_DEV_ACCESS_TOKEN) and run again.');
     process.exitCode = 1;
     return;
   }
