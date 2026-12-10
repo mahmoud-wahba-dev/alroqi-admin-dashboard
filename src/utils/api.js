@@ -5,7 +5,8 @@ import { BASE_URL } from '../config/api.js';
 const REFRESH_ENDPOINT = '/api/auth/token/refresh/';
 
 const SESSION_EXPIRED_MESSAGE = 'انتهت الجلسة، يرجى تسجيل الدخول مرة أخرى';
-const NETWORK_MESSAGE = 'تعذر الاتصال بالخادم';
+const NETWORK_MESSAGE =
+  'تعذر الاتصال بالخادم. تحقق من الاتصال بالإنترنت أو حاول مرة أخرى لاحقاً. إذا استمرت المشكلة، تواصل مع مسؤول النظام';
 
 async function send(url, options) {
   try {
