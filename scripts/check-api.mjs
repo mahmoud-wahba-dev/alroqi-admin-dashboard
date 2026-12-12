@@ -5,7 +5,8 @@
 //
 // Set VITE_DEV_REFRESH_TOKEN (or VITE_DEV_ACCESS_TOKEN) in the shell env.
 // An optional .env.local is still read if present, but is not required.
-// OTP endpoints are always blocked. CRUD creates temporary records tagged
+// OTP, staff login and setup endpoints are always blocked (rate limits; the
+// authenticator codes are on the admin's phone). CRUD creates temporary records tagged
 // with a CRUD-TEST marker and deletes them afterward. Tokens and record
 // contents are never printed.
 
@@ -15,6 +16,7 @@ const BASE = process.env.API_BASE_URL ?? 'https://api.alroqi.sa';
 const REFRESH_PATH = '/api/auth/token/refresh/';
 const CRUD = process.env.CRUD === '1' || process.argv.includes('--crud');
 const MARKER = `T${Date.now().toString().slice(-8)}`;
+const BLOCKED = /\/otp\/|\/api\/auth\/admin\/(login|setup)\/|\/setup-link\//;
 
 function envFile() {
   try {
@@ -32,7 +34,7 @@ const env = { ...envFile(), ...process.env };
 async function call(path, { method = 'GET', token, body } = {}) {
   const mutating = method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE';
   const allowed =
-    !path.includes('/otp/') &&
+    !BLOCKED.test(path) &&
     (method === 'GET' ||
       method === 'OPTIONS' ||
       (method === 'POST' && path === REFRESH_PATH) ||

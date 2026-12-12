@@ -1,28 +1,34 @@
-// OTP login.
+// Staff login: phone + password + a 6-digit code from an authenticator app.
+// No SMS is sent. All paths are under /api/auth/admin/.
 //
-//   1. requestOTP({ name, phone }) → POST /api/auth/otp/request/
-//      Sends a 6-digit SMS and returns { phone } in the server's format.
-//      Each SMS costs money and counts against a limit.
-//   2. verifyOTP({ phone, code })  → POST /api/auth/otp/verify/
-//      Returns the account fields plus access_token and refresh_token.
-//   3. signIn(response)            → stores the session (staff only).
+//   adminLogin({ phone, password, code })   → POST login/
+//   startSetup(token)                       → POST setup/          → { otpauth_uri, secret }
+//   confirmSetup({ token, password, code }) → POST setup/confirm/  → same data as the login
+//   signIn(response)                        → stores the session (staff only)
 //
-// Errors carry an Arabic message that can go straight to toast.error().
-// Token refresh lives in utils/api.js.
+// A setup token comes from a one-time link (/setup#token=…) that a superuser
+// creates on the Users page. Login and setup both return the account fields
+// plus access_token and refresh_token.
+//
+// Errors carry the server's message (err.detail) and every { field, message }
+// it sent (err.errors). Token refresh lives in utils/api.js.
 
 import { api } from "../utils/api.js";
 import { saveSession, clearTokens } from "../utils/storage.js";
 import { resetCurrentUser } from "../utils/currentUserCache.js";
 
 const PUBLIC = { auth: false };
+const BASE = "/api/auth/admin";
 
-export const requestOTP = ({ name, phone }) =>
-  api.post("/api/auth/otp/request/", { name, phone }, PUBLIC);
+export const adminLogin = ({ phone, password, code }) =>
+  api.post(`${BASE}/login/`, { phone, password, code }, PUBLIC);
 
-export const verifyOTP = ({ phone, code }) =>
-  api.post("/api/auth/otp/verify/", { phone, code }, PUBLIC);
+export const startSetup = (token) => api.post(`${BASE}/setup/`, { token }, PUBLIC);
 
-// The backend lets any phone number verify, so the dashboard checks the role.
+export const confirmSetup = ({ token, password, code }) =>
+  api.post(`${BASE}/setup/confirm/`, { token, password, code }, PUBLIC);
+
+// The dashboard is for staff only, so it checks the role as well.
 export function signIn(session) {
   if (!session?.access_token || !session?.refresh_token) {
     throw new Error("استجابة غير متوقعة من خدمة تسجيل الدخول");

@@ -19,6 +19,7 @@
     "daisyui": "^5.8.1",
     "gsap": "^3.15.1",
     "lucide-react": "^1.77.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",

@@ -126,7 +126,10 @@ async function request(endpoint, { method = 'GET', body, headers: extra = {}, au
   if (!res.ok) {
     throw Object.assign(new Error(errorMessage(envelope, res.status)), {
       status: res.status,
-      detail: envelope.errors?.[0]?.message, // the same text without a field name
+      // The same text without a field name
+      detail: envelope.errors?.[0]?.message ?? envelope.message,
+      // Every { field, message } the server sent, for forms that show them per field
+      errors: Array.isArray(envelope.errors) ? envelope.errors : [],
     });
   }
 

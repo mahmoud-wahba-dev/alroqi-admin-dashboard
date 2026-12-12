@@ -14,6 +14,8 @@
 //   />
 //
 // `onComplete` is called when the last digit is filled in.
+// `autoFocus` (default true) can be turned off when the code is not the first field.
+// `hintId` points at help text shown next to the field.
 
 import { toLatinDigits } from "../../utils/digits.js";
 
@@ -21,7 +23,10 @@ const OTP_LENGTH = 6;
 
 const clean = (text) => toLatinDigits(text).replace(/\D/g, "").slice(0, OTP_LENGTH);
 
-function OtpInput({ ref, value = "", onChange, onComplete, error, readOnly }) {
+function OtpInput({ ref, id = "otp-code", value = "", onChange, onComplete, error, readOnly, autoFocus = true, hintId }) {
+  const errorId = `${id}-error`;
+  const describedBy = [error ? errorId : null, hintId].filter(Boolean).join(" ") || undefined;
+
   function update(next) {
     if (next === value) return;
     onChange(next);
@@ -53,12 +58,12 @@ function OtpInput({ ref, value = "", onChange, onComplete, error, readOnly }) {
       <div className="otp-field relative" dir="ltr" data-invalid={error ? "" : undefined}>
         <input
           ref={ref}
-          id="otp-code"
+          id={id}
           name="code"
           type="text"
           inputMode="numeric"
           autoComplete="one-time-code"
-          autoFocus
+          autoFocus={autoFocus}
           value={value}
           readOnly={readOnly}
           onChange={(e) => update(clean(e.target.value))}
@@ -66,7 +71,7 @@ function OtpInput({ ref, value = "", onChange, onComplete, error, readOnly }) {
           onSelect={keepCursorAtEnd}
           aria-label="رمز التحقق المكوّن من 6 أرقام"
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? "otp-error" : undefined}
+          aria-describedby={describedBy}
           // Invisible but on top: it receives every click. 16px stops iOS zoom.
           className="absolute inset-0 z-10 size-full cursor-text text-base opacity-0"
         />
@@ -85,7 +90,7 @@ function OtpInput({ ref, value = "", onChange, onComplete, error, readOnly }) {
       </div>
 
       {error && (
-        <p id="otp-error" role="alert" className="text-center text-sm text-(--ink-danger)">
+        <p id={errorId} role="alert" className="text-center text-sm text-(--ink-danger)">
           {error.message}
         </p>
       )}

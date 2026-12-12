@@ -9,7 +9,8 @@ export const WRITABLE = {
   unit: ['building', 'number', 'floor', 'unit_type', 'area', 'bedrooms', 'bathrooms', 'price', 'status'],
   userCreate: ['phone', 'name', 'is_staff'],
   // Phone is writable on the API, but the dashboard keeps it locked in the edit UI.
-  userUpdate: ['name', 'is_active', 'notifications_enabled'],
+  // `is_staff` is sent only by superusers: anyone else gets a 400.
+  userUpdate: ['name', 'is_active', 'notifications_enabled', 'is_staff'],
   category: ['slug', 'name_en', 'name_ar', 'sort_order', 'is_active'],
   faqQuestion: ['category', 'question_en', 'question_ar', 'answer_en', 'answer_ar', 'sort_order', 'is_active'],
   appInfo: ['app_name', 'version', 'build', 'calling_version', 'copyright'],

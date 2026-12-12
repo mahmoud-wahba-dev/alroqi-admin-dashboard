@@ -350,6 +350,7 @@
   .row-action[data-kind="delete"] { --action: var(--color-error); }
   .row-action[data-kind="verify"] { --action: var(--color-success); }
   .row-action[data-kind="reject"] { --action: var(--color-error); }
+  .row-action[data-kind="key"] { --action: var(--ink-warning); }
   .row-action[data-kind]:is(:hover, :focus-visible):not(:disabled) {
     color: var(--color-base-100);
     background: var(--action);

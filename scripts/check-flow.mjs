@@ -6,7 +6,7 @@
 // An optional .env.local is still read if present, but is not required.
 // Creates a temporary request, walks submitted → quoted → accepted → scheduled →
 // in_progress → completed, then checks customer GET + notifications list.
-// OTP endpoints are never called. Tokens are never printed.
+// OTP, staff login and setup endpoints are never called. Tokens are never printed.
 
 import { readFileSync } from 'node:fs';
 
@@ -28,7 +28,9 @@ function envFile() {
 const env = { ...envFile(), ...process.env };
 
 async function call(path, { method = 'GET', token, body } = {}) {
-  if (path.includes('/otp/')) throw new Error(`Blocked OTP call: ${method} ${path}`);
+  if (/\/otp\/|\/api\/auth\/admin\/(login|setup)\/|\/setup-link\//.test(path)) {
+    throw new Error(`Blocked auth call: ${method} ${path}`);
+  }
 
   const res = await fetch(`${BASE}${path}`, {
     method,

@@ -1,8 +1,8 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "./layouts/DashboardLayout.jsx";
 import { RequireAuth, GuestOnly } from "./components/RouteGuards.jsx";
 import Login from "./pages/Login.jsx";
-import OTP from "./pages/OTP.jsx";
+import Setup from "./pages/Setup.jsx";
 import Home from "./pages/Home.jsx";
 import Maintenance from "./pages/Maintenance.jsx";
 import MaintenanceDetail from "./pages/MaintenanceDetail.jsx";
@@ -23,8 +23,11 @@ function App() {
       <Routes>
         <Route element={<GuestOnly />}>
           <Route index element={<Login />} />
-          <Route path="otp" element={<OTP />} />
         </Route>
+        {/* Works with or without a session: the link is the credential */}
+        <Route path="setup" element={<Setup />} />
+        {/* The SMS code page is gone; old bookmarks go to the login page */}
+        <Route path="otp" element={<Navigate to="/" replace />} />
         <Route element={<RequireAuth />}>
           <Route element={<DashboardLayout />}>
             <Route path="home" element={<Home />} />
