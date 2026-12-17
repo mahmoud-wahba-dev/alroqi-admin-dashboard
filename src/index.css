@@ -622,6 +622,12 @@
 .drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-child:not(.menu-active) {
   color: inherit;
 }
+/* <details> clips its content by default, which hid the tooltips of the
+   grouped links. Let them spill out over the page in the collapsed rail. */
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group > details,
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group > details::details-content {
+  overflow: visible;
+}
 
 /* Expanded: scroll when needed, never sideways, with a thin scrollbar */
 .drawer-toggle:checked ~ .drawer-side .sidebar-nav {
