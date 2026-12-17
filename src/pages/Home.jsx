@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Wrench, Building2, Users, ArrowLeft, BadgeCheck } from "lucide-react";
-import { getAdminRequests } from "../services/maintenanceService.js";
+import { Wrench, Building2, Users, ArrowLeft, BadgeCheck, ReceiptText } from "lucide-react";
+import { getAdminRequests, getAllAdminRequests } from "../services/maintenanceService.js";
 import { getUnits } from "../services/propertiesService.js";
 import { toastError } from "../utils/toastError.js";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { formatDateTime, rowNumber } from "../utils/format.js";
-import { REQUEST_STATUS } from "../utils/requestStatus.js";
+import { REQUEST_STATUS, NEEDS_QUOTE_TAB, needsNewQuote } from "../utils/requestStatus.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
 
 const STAT_STATUSES = [
@@ -27,6 +27,7 @@ const QUICK_LINKS = [
 export default function Home() {
   const [counts, setCounts] = useState({});
   const [pendingOwnership, setPendingOwnership] = useState(null);
+  const [needsQuote, setNeedsQuote] = useState(null);
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sortDir, setSortDir] = useState("desc");
@@ -44,16 +45,24 @@ export default function Home() {
           key: "pending_ownership",
           count: d?.count ?? 0,
         })),
+        // No API filter for this: count the reviewed requests whose last quote was rejected.
+        getAllAdminRequests({ status: "reviewed" }).then((all) => ({
+          key: "needs_quote",
+          count: all.filter(needsNewQuote).length,
+        })),
       ]);
       const countMap = {};
       let pendingCount = 0;
+      let needsQuoteCount = 0;
       fetches.forEach((r) => {
         if (r.status === "fulfilled") {
           if (r.value.key === "pending_ownership") pendingCount = r.value.count;
+          else if (r.value.key === "needs_quote") needsQuoteCount = r.value.count;
           else countMap[r.value.key] = r.value.count;
         } else toastError(r.reason);
       });
       setPendingOwnership(pendingCount);
+      setNeedsQuote(needsQuoteCount);
       setCounts(countMap);
     }
     loadCounts();
@@ -109,6 +118,23 @@ export default function Home() {
         </div>
         <span className="text-3xl font-bold tabular-nums">
           {pendingOwnership == null ? <span className="skeleton inline-block h-9 w-10" /> : pendingOwnership}
+        </span>
+        <ArrowLeft size={15} className="shrink-0 text-base-content/50" />
+      </Link>
+
+      <Link
+        to={`/maintenance?tab=${NEEDS_QUOTE_TAB}`}
+        className="panel flex items-center gap-4 px-5 py-4 transition-colors hover:bg-base-200"
+      >
+        <ReceiptText size={22} className="shrink-0 text-accent" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Status tone="warning">يحتاج عرض سعر جديد</Status>
+          </div>
+          <p className="mt-1 text-xs text-base-content/70">طلبات رفض فيها العميل آخر عرض سعر</p>
+        </div>
+        <span className="text-3xl font-bold tabular-nums">
+          {needsQuote == null ? <span className="skeleton inline-block h-9 w-10" /> : needsQuote}
         </span>
         <ArrowLeft size={15} className="shrink-0 text-base-content/50" />
       </Link>

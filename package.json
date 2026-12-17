@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "check:api": "node scripts/check-api.mjs",
     "check:api:crud": "node scripts/check-api.mjs --crud",
+    "check:api:technicians": "node scripts/check-api.mjs --technician-crud",
     "check:flow": "node scripts/check-flow.mjs",
     "preview": "vite preview"
   },

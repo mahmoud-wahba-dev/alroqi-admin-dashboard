@@ -137,7 +137,7 @@ export default function MaintenanceCategories() {
         footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
-            <tr><th className="cell-index">#</th><th>الفئة</th><th>المعرف</th><th>الترتيب</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
+            <tr><th className="cell-index">#</th><th>الفئة</th><th>المعرف</th><th>الترتيب</th><th>الفنيون</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
           </thead>
           <tbody>
             {categories.map((cat, index) => (
@@ -149,6 +149,9 @@ export default function MaintenanceCategories() {
                 </td>
                 <td><bdi dir="ltr" className="cell-muted">{cat.slug}</bdi></td>
                 <td>{cat.sort_order ?? "—"}</td>
+                <td className="tabular-nums">
+                  {cat.technicians_count == null ? <span className="cell-muted">—</span> : cat.technicians_count}
+                </td>
                 <td><Status tone={cat.is_active ? "success" : undefined}>{cat.is_active ? "مفعّلة" : "مخفية"}</Status></td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(cat.updated_at)}</td>
                 <td className="cell-actions">

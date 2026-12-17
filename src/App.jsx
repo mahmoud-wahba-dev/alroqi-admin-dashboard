@@ -7,6 +7,7 @@ import Home from "./pages/Home.jsx";
 import Maintenance from "./pages/Maintenance.jsx";
 import MaintenanceDetail from "./pages/MaintenanceDetail.jsx";
 import MaintenanceCategories from "./pages/MaintenanceCategories.jsx";
+import Technicians from "./pages/Technicians.jsx";
 import Projects from "./pages/Projects.jsx";
 import Buildings from "./pages/Buildings.jsx";
 import Units from "./pages/Units.jsx";
@@ -34,6 +35,7 @@ function App() {
             <Route path="maintenance" element={<Maintenance />} />
             <Route path="maintenance/:id" element={<MaintenanceDetail />} />
             <Route path="categories" element={<MaintenanceCategories />} />
+            <Route path="technicians" element={<Technicians />} />
             <Route path="projects" element={<Projects />} />
             <Route path="buildings" element={<Buildings />} />
             <Route path="units" element={<Units />} />

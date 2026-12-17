@@ -11,6 +11,7 @@ import {
   Tag,
   Landmark,
   ClipboardList,
+  HardHat,
 } from "lucide-react";
 import logo from "../assets/al-ruqi-mark.jpg";
 import ProfileMenu from "./ProfileMenu.jsx";
@@ -25,6 +26,7 @@ const menuItems = [
     children: [
       { to: "/maintenance", label: "طلبات الصيانة", icon: Wrench },
       { to: "/categories", label: "فئات الصيانة", icon: Tag },
+      { to: "/technicians", label: "الفنيون", icon: HardHat },
     ],
   },
   {

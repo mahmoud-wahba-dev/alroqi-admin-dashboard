@@ -136,7 +136,7 @@ export default function Units() {
       number: u.number || "",
       floor: u.floor ?? 1,
       unit_type: u.unit_type || "apartment",
-      area: u.area || "",
+      area: u.area ?? "",
       bedrooms: u.bedrooms ?? 1,
       bathrooms: u.bathrooms ?? 1,
       price: u.price || "",
@@ -160,6 +160,8 @@ export default function Units() {
       );
       // An empty string is not a valid number, so leave the optional price out when blank.
       if (payload.price === "") delete payload.price;
+      // Area is optional: null saves no area, and clears an existing one.
+      if (payload.area === "") payload.area = null;
       if (editing) {
         await updateUnit(editing.id, payload);
         toast.success("تم تحديث الوحدة");
@@ -312,8 +314,8 @@ export default function Units() {
                 </select>
               </fieldset>
               <fieldset className="fieldset">
-                <label className="label">المساحة (م²) *</label>
-                <input type="number" min="0" step="0.01" required className="input input-bordered w-full" value={form.area} onChange={set("area")} dir="ltr" />
+                <label className="label">المساحة (م²)</label>
+                <input type="number" min="0" step="0.01" className="input input-bordered w-full" value={form.area} onChange={set("area")} dir="ltr" />
               </fieldset>
               <fieldset className="fieldset">
                 <label className="label">السعر (ريال)</label>

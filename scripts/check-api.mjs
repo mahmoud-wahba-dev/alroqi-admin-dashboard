@@ -2,6 +2,8 @@
 //
 //   npm run check:api          # read-only: GET + OPTIONS (+ token refresh)
 //   npm run check:api:crud     # also runs create → read → update → delete
+//   npm run check:api:technicians  # read-only, plus create → update → delete of
+//                                  # one test technician (nothing else is written)
 //
 // Set VITE_DEV_REFRESH_TOKEN (or VITE_DEV_ACCESS_TOKEN) in the shell env.
 // An optional .env.local is still read if present, but is not required.
@@ -15,6 +17,7 @@ import { readFileSync } from 'node:fs';
 const BASE = process.env.API_BASE_URL ?? 'https://api.alroqi.sa';
 const REFRESH_PATH = '/api/auth/token/refresh/';
 const CRUD = process.env.CRUD === '1' || process.argv.includes('--crud');
+const TECH_CRUD = CRUD || process.argv.includes('--technician-crud');
 const MARKER = `T${Date.now().toString().slice(-8)}`;
 const BLOCKED = /\/otp\/|\/api\/auth\/admin\/(login|setup)\/|\/setup-link\//;
 
@@ -205,8 +208,8 @@ async function checkOrdering(token, path) {
  * Create → GET → PATCH → GET → DELETE. Validates that writable fields round-trip
  * and that known read_only fields are not changed by a PATCH that tries to set them.
  */
-async function checkCrud(token, { name, collection, createBody, patchBody, readOnlyProbe, assertCreate, assertPatch }) {
-  if (!CRUD) return;
+async function checkCrud(token, { name, collection, createBody, patchBody, readOnlyProbe, assertCreate, assertPatch, force = false }) {
+  if (!CRUD && !force) return;
   console.log(`\nCRUD ${name}`);
   let id = null;
 
@@ -280,7 +283,8 @@ async function checkCrud(token, { name, collection, createBody, patchBody, readO
 }
 
 async function main() {
-  console.log(`Checking ${BASE} (${CRUD ? 'CRUD enabled' : 'read-only'})\n`);
+  const mode = CRUD ? 'CRUD enabled' : TECH_CRUD ? 'read-only + technician CRUD' : 'read-only';
+  console.log(`Checking ${BASE} (${mode})\n`);
   await checkRejections();
 
   const token = await accessToken();
@@ -305,7 +309,9 @@ async function main() {
   // User create costs a real phone identity; skip mutating user CRUD.
 
   console.log('\nProjects, buildings, units');
-  const projectFields = ['name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'is_active'];
+  const projectFields = [
+    'name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'district_en', 'district_ar', 'is_active',
+  ];
   const buildingFields = ['project', 'number', 'name_en', 'name_ar', 'floors'];
   const unitFields = ['building', 'number', 'floor', 'unit_type', 'area', 'bedrooms', 'bathrooms', 'price', 'status'];
 
@@ -449,8 +455,59 @@ async function main() {
       'staff_notes',
     ]);
     await checkAction(token, `${requests}${requestId}/status/`, `OPTIONS ${requests}{id}/status/`, ['status']);
+    await checkAction(token, `${requests}${requestId}/assign/`, `OPTIONS ${requests}{id}/assign/`, ['technician']);
   }
+  if (sample) {
+    const expected = ['quotes', 'can_cancel', 'technician', 'assignments'];
+    const absent = expected.filter((f) => !(f in sample));
+    report(absent.length ? 'FAIL' : 'PASS', 'request fields', absent.length ? `missing: ${absent.join(', ')}` : expected.join(', '));
+  }
+  await checkList(token, `${requests}?technician=none&page_size=5`, { matches: (r) => r.technician == null });
   await checkOrdering(token, `${requests}?page=1&page_size=20`);
+
+  console.log('\nTechnicians');
+  const technicians = '/api/admin/technicians/';
+  const technicianFields = ['name_en', 'name_ar', 'phone', 'national_id', 'categories', 'is_active'];
+  const techList = await checkList(token, `${technicians}?page=1`, { paginated: true });
+  await checkList(token, `${technicians}?page=1&is_active=true`, { matches: (t) => t.is_active === true });
+  await checkList(token, `${technicians}?page=1&search=zzzz-no-match`);
+  const techCategory = techList?.find((t) => t.categories?.length)?.categories[0];
+  if (techCategory) {
+    await checkList(token, `${technicians}?page=1&category=${techCategory}`, {
+      matches: (t) => t.categories.includes(techCategory),
+    });
+  }
+  const techId = await checkDetail(token, technicians, techList);
+  await checkForm(token, technicians, 'POST', technicianFields);
+  if (techId) {
+    await checkForm(token, `${technicians}${techId}/`, 'PUT', technicianFields);
+    await checkList(token, `${requests}?technician=${techId}&page_size=5`, { matches: (r) => r.technician?.id === techId });
+  }
+
+  if (TECH_CRUD) {
+    const cats = rows((await call('/api/maintenance/admin/categories/', { token })).data) ?? [];
+    const categoryIds = cats.slice(0, 1).map((c) => c.id);
+    await checkCrud(token, {
+      force: true,
+      name: 'technician',
+      collection: technicians,
+      createBody: {
+        name_en: `CRUD ${MARKER}`,
+        name_ar: `اختبار ${MARKER}`,
+        national_id: MARKER,
+        categories: categoryIds,
+        is_active: true,
+      },
+      patchBody: { name_en: `CRUD ${MARKER} edited`, national_id: null, categories: [], is_active: false },
+      readOnlyProbe: { open_requests_count: 99, created_at: '2000-01-01T00:00:00Z' },
+      assertCreate: (d) =>
+        sameValues(d, { name_en: `CRUD ${MARKER}`, national_id: MARKER, is_active: true }) &&
+        String(d.categories) === String(categoryIds),
+      assertPatch: (d) =>
+        sameValues(d, { name_en: `CRUD ${MARKER} edited`, is_active: false }) &&
+        d.national_id == null && d.categories?.length === 0,
+    });
+  }
 
   const categoryFields = ['slug', 'name_en', 'name_ar', 'sort_order', 'is_active'];
   for (const [title, base] of [

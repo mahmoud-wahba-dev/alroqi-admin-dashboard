@@ -10,3 +10,29 @@ export const REQUEST_STATUS = {
   completed: { label: "مكتمل", tone: "success" },
   cancelled: { label: "ملغى" },
 };
+
+// The customer's answer to one quote in `request.quotes`.
+export const QUOTE_ANSWER = {
+  pending: { label: "بانتظار رد العميل", tone: "warning" },
+  accepted: { label: "مقبول", tone: "success" },
+  rejected: { label: "مرفوض", tone: "danger" },
+  replaced: { label: "استُبدل بعرض أحدث" },
+  cancelled: { label: "أُلغي مع الطلب" },
+};
+
+// Statuses where a quote may be sent (first, revised, or after a reject).
+export const QUOTE_STATUSES = ["submitted", "reviewed", "quoted"];
+
+// Statuses where the technician can be set or changed on its own.
+export const ASSIGN_STATUSES = ["quoted", "accepted", "scheduled", "in_progress"];
+
+// Key of the "needs a new quote" tab. The API has no filter for this, so the tab
+// loads every `reviewed` request and keeps the matches.
+export const NEEDS_QUOTE_TAB = "needs-quote";
+
+/** The customer rejected the latest quote: staff should send a new one. */
+export const needsNewQuote = (request) =>
+  request?.status === "reviewed" && request?.quotes?.[0]?.answer === "rejected";
+
+/** Arabic name first, English as a fallback. */
+export const technicianName = (t) => (t ? t.name_ar || t.name_en || "" : "");

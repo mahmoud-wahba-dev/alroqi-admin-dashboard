@@ -22,7 +22,7 @@ import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_FORM = {
   name_en: "", name_ar: "", description_en: "", description_ar: "",
-  city_en: "", city_ar: "", is_active: true,
+  city_en: "", city_ar: "", district_en: "", district_ar: "", is_active: true,
 };
 
 export default function Projects() {
@@ -65,7 +65,7 @@ export default function Projects() {
     setOpening(true);
     let p;
     try {
-      p = await loadLocalized((options) => getProject(row.id, options), ["name", "description", "city"]);
+      p = await loadLocalized((options) => getProject(row.id, options), ["name", "description", "city", "district"]);
     } catch (err) {
       toastError(err);
       return;
@@ -77,6 +77,7 @@ export default function Projects() {
       name_en: p.name_en || "", name_ar: p.name_ar || "",
       description_en: p.description_en || "", description_ar: p.description_ar || "",
       city_en: p.city_en || "", city_ar: p.city_ar || "",
+      district_en: p.district_en || "", district_ar: p.district_ar || "",
       is_active: p.is_active ?? true,
     });
     formModalRef.current?.showModal();
@@ -137,7 +138,7 @@ export default function Projects() {
         footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
-            <tr><th className="cell-index">#</th><th>المشروع</th><th>المدينة</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
+            <tr><th className="cell-index">#</th><th>المشروع</th><th>المدينة والحي</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
           </thead>
           <tbody>
             {projects.map((p, index) => (
@@ -147,7 +148,12 @@ export default function Projects() {
                   <span className="cell-title">{p.name_ar || p.name || p.name_en}</span>
                   {p.name_en && <span className="cell-sub"><bdi dir="ltr">{p.name_en}</bdi></span>}
                 </td>
-                <td>{p.city_ar || p.city || p.city_en || "—"}</td>
+                <td>
+                  {p.city_ar || p.city || p.city_en || "—"}
+                  {(p.district_ar || p.district || p.district_en) && (
+                    <span className="cell-sub">{p.district_ar || p.district || p.district_en}</span>
+                  )}
+                </td>
                 <td><Status tone={p.is_active ? "success" : undefined}>{p.is_active ? "نشط" : "غير نشط"}</Status></td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(p.updated_at)}</td>
                 <td className="cell-actions">
@@ -186,6 +192,14 @@ export default function Projects() {
               <fieldset className="fieldset">
                 <label className="label">المدينة (إنجليزي)</label>
                 <input className="input input-bordered w-full" value={form.city_en} onChange={set("city_en")} dir="ltr" />
+              </fieldset>
+              <fieldset className="fieldset">
+                <label className="label">الحي (عربي)</label>
+                <input className="input input-bordered w-full" maxLength={200} value={form.district_ar} onChange={set("district_ar")} />
+              </fieldset>
+              <fieldset className="fieldset">
+                <label className="label">الحي (إنجليزي)</label>
+                <input className="input input-bordered w-full" maxLength={200} value={form.district_en} onChange={set("district_en")} dir="ltr" />
               </fieldset>
             </div>
             <fieldset className="fieldset">

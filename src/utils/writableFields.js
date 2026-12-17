@@ -3,7 +3,7 @@
  * and is silently ignored by the server if sent in the body.
  */
 export const WRITABLE = {
-  project: ['name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'is_active'],
+  project: ['name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'district_en', 'district_ar', 'is_active'],
   building: ['project', 'number', 'name_en', 'name_ar', 'floors'],
   // `owner` is writable in OPTIONS but ownership is managed via verify/reject actions.
   unit: ['building', 'number', 'floor', 'unit_type', 'area', 'bedrooms', 'bathrooms', 'price', 'status'],
@@ -11,6 +11,8 @@ export const WRITABLE = {
   // Phone is writable on the API, but the dashboard keeps it locked in the edit UI.
   // `is_staff` is sent only by superusers: anyone else gets a 400.
   userUpdate: ['name', 'is_active', 'notifications_enabled', 'is_staff'],
+  // `photo` is sent on its own as multipart (see Technicians.jsx).
+  technician: ['name_en', 'name_ar', 'phone', 'national_id', 'categories', 'is_active'],
   category: ['slug', 'name_en', 'name_ar', 'sort_order', 'is_active'],
   faqQuestion: ['category', 'question_en', 'question_ar', 'answer_en', 'answer_ar', 'sort_order', 'is_active'],
   appInfo: ['app_name', 'version', 'build', 'calling_version', 'copyright'],

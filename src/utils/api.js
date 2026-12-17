@@ -95,17 +95,21 @@ function errorMessage(envelope, status) {
 
 // `auth: false` is for the login endpoints: no token is sent, and a 401 does not
 // start a token refresh.
+// A FormData body (file uploads) is sent as multipart: the browser sets the
+// Content-Type with its boundary, so it is not set here.
 async function request(endpoint, { method = 'GET', body, headers: extra = {}, auth = true } = {}) {
+  const multipart = body instanceof FormData;
+  const json = body !== undefined && !multipart;
   const call = (token) =>
     send(endpoint, {
       method,
       headers: {
         'Accept-Language': 'ar',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(json ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...extra,
       },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(body !== undefined ? { body: multipart ? body : JSON.stringify(body) } : {}),
     });
 
   let token = auth ? getToken() : null;
