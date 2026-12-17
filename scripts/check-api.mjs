@@ -583,7 +583,22 @@ async function main() {
   await checkForm(token, '/api/admin/support-contact/', 'PUT', ['email', 'phone', 'whatsapp']);
   await checkRecord(token, '/api/admin/social-links/');
   await checkForm(token, '/api/admin/social-links/', 'PUT', ['instagram', 'twitter', 'facebook', 'tiktok', 'website']);
-  await checkRecord(token, '/api/admin/legal-pages/');
+
+  console.log('\nLegal pages');
+  const legal = '/api/admin/legal-pages/';
+  const legalFields = ['page_type', 'title', 'title_ar', 'content', 'content_ar'];
+  const legalList = await checkList(token, legal);
+  const legalId = await checkDetail(token, legal, legalList);
+  await checkForm(token, legal, 'POST', legalFields);
+  if (legalId) await checkForm(token, `${legal}${legalId}/`, 'PUT', legalFields.filter((f) => f !== 'page_type'));
+
+  console.log('\nOnboarding slides');
+  const slides = '/api/admin/onboarding/';
+  const slideFields = ['order', 'title', 'title_ar', 'subtitle', 'subtitle_ar', 'image', 'is_active'];
+  const slideList = await checkList(token, slides);
+  const slideId = await checkDetail(token, slides, slideList);
+  await checkForm(token, slides, 'POST', slideFields);
+  if (slideId) await checkForm(token, `${slides}${slideId}/`, 'PUT', slideFields);
   if (CRUD) report('SKIP', 'CRUD settings', 'skipped: would mutate live app settings');
 
   console.log(`\n${totals.PASS} passed, ${totals.FAIL} failed, ${totals.WARN} warnings, ${totals.SKIP} skipped`);

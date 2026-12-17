@@ -18,6 +18,7 @@ import { rowNumber } from "../utils/format.js";
 import { toFullPhone, toLocalPhone } from "../utils/phone.js";
 import { technicianName } from "../utils/requestStatus.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
+import { createFormData } from "../utils/formData.js";
 
 const EMPTY_FORM = { name_ar: "", name_en: "", phone: "", national_id: "", categories: [], is_active: true };
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -43,18 +44,6 @@ function fieldsPayload(form) {
     },
     WRITABLE.technician,
   );
-}
-
-/** Multipart body for a new technician with a photo. `categories` repeats per id. */
-function createFormData(fields, photo) {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) {
-    if (value === null) continue;
-    if (Array.isArray(value)) value.forEach((v) => data.append(key, v));
-    else data.append(key, String(value));
-  }
-  data.append("photo", photo);
-  return data;
 }
 
 export default function Technicians() {
@@ -192,7 +181,7 @@ export default function Technicians() {
         }
         toast.success("تم تحديث بيانات الفني");
       } else {
-        saved = await createTechnician(photoFile ? createFormData(fields, photoFile) : fields);
+        saved = await createTechnician(photoFile ? createFormData(fields, photoFile, "photo") : fields);
         toast.success("تمت إضافة الفني");
       }
       formModalRef.current?.close();

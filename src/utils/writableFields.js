@@ -3,7 +3,7 @@
  * and is silently ignored by the server if sent in the body.
  */
 export const WRITABLE = {
-  project: ['name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'district_en', 'district_ar', 'is_active'],
+  project: ['name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'district_en', 'district_ar', 'location', 'is_active'],
   building: ['project', 'number', 'name_en', 'name_ar', 'floors'],
   // `owner` is writable in OPTIONS but ownership is managed via verify/reject actions.
   unit: ['building', 'number', 'floor', 'unit_type', 'area', 'bedrooms', 'bathrooms', 'price', 'status'],
@@ -18,6 +18,9 @@ export const WRITABLE = {
   appInfo: ['app_name', 'version', 'build', 'calling_version', 'copyright'],
   supportContact: ['email', 'phone', 'whatsapp'],
   socialLinks: ['instagram', 'twitter', 'facebook', 'tiktok', 'website'],
+  legalPage: ['page_type', 'title', 'title_ar', 'content', 'content_ar'],
+  // `image` is sent on its own as multipart (see OnboardingSlides.jsx).
+  onboardingSlide: ['order', 'title', 'title_ar', 'subtitle', 'subtitle_ar', 'is_active'],
 };
 
 /** Keep only keys the API will actually persist. */

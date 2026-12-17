@@ -58,6 +58,12 @@ export function saveSession({ access_token, refresh_token, ...user }) {
   notify();
 }
 
+/** Updates fields of the stored login response, e.g. the name after a rename. */
+export function updateSessionUser(changes) {
+  const user = getSessionUser();
+  if (user) writeCookie(USER_KEY, JSON.stringify({ ...user, ...changes }), SIX_MONTHS_SECONDS);
+}
+
 export function getSessionUser() {
   try {
     return JSON.parse(readCookie(USER_KEY));

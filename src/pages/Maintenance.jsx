@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Search, ChevronLeft } from "lucide-react";
-import { getAdminRequests, getAllAdminRequests } from "../services/maintenanceService.js";
+import { getAdminRequests, getAllAdminRequests, getAllAdminCategories } from "../services/maintenanceService.js";
+import { getAllProjects } from "../services/propertiesService.js";
 import { getAllTechnicians } from "../services/techniciansService.js";
 import { toastError } from "../utils/toastError.js";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
@@ -19,6 +20,7 @@ const TABS = [
   { key: "submitted", label: "مُرسل" },
   { key: "reviewed", label: "قيد المراجعة" },
   { key: "quoted", label: "ينتظر الموافقة" },
+  { key: "rejected", label: "مرفوض" },
   { key: "accepted", label: "تمت الموافقة" },
   { key: "scheduled", label: "مجدول" },
   { key: "in_progress", label: "جارٍ التنفيذ" },
@@ -26,16 +28,26 @@ const TABS = [
   { key: "cancelled", label: "ملغى" },
 ];
 
+const SLOTS = [
+  { key: "morning", label: "صباحي (9–1)" },
+  { key: "evening", label: "مسائي (4–8)" },
+];
+
 export default function Maintenance() {
   // The tab and the technician live in the URL, so other pages can link here.
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = TABS.some((t) => t.key === searchParams.get("tab")) ? searchParams.get("tab") : "";
   const technician = searchParams.get("technician") ?? "";
+  const category = searchParams.get("category") ?? "";
+  const project = searchParams.get("project") ?? "";
+  const slot = SLOTS.some((s) => s.key === searchParams.get("preferred_slot")) ? searchParams.get("preferred_slot") : "";
 
   const [requests, setRequests] = useState([]);
   const [meta, setMeta] = useState({});
   const [loading, setLoading] = useState(true);
   const [technicians, setTechnicians] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [priority, setPriority] = useState("");
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -44,6 +56,8 @@ export default function Maintenance() {
 
   useEffect(() => {
     getAllTechnicians().then(setTechnicians).catch(toastError);
+    getAllAdminCategories().then(setCategories).catch(toastError);
+    getAllProjects().then(setProjects).catch(toastError);
   }, []);
 
   useEffect(() => {
@@ -53,12 +67,19 @@ export default function Maintenance() {
       ...(priority ? { priority } : {}),
       ...(search ? { search } : {}),
       ...(technician ? { technician } : {}),
+      ...(category ? { category } : {}),
+      ...(project ? { project } : {}),
+      ...(slot ? { preferred_slot: slot } : {}),
       ordering: orderingParam(sortDir),
     };
 
     const loadPage =
       activeTab === NEEDS_QUOTE_TAB
-        ? getAllAdminRequests({ ...filters, status: "reviewed" }).then((all) => {
+        ? Promise.all([
+          getAllAdminRequests({ ...filters, status: "reviewed" }),
+          getAllAdminRequests({ ...filters, status: "rejected" }),
+        ]).then(([reviewed, rejected]) => {
+          const all = [...(reviewed ?? []), ...(rejected ?? [])];
           const matching = sortByUpdatedAt(all.filter(needsNewQuote), sortDir);
           return {
             results: matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
@@ -87,7 +108,7 @@ export default function Maintenance() {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [activeTab, technician, priority, search, page, sortDir]);
+  }, [activeTab, technician, category, project, slot, priority, search, page, sortDir]);
 
   function setParam(key, value) {
     const next = new URLSearchParams(searchParams);
@@ -122,6 +143,37 @@ export default function Maintenance() {
           {technicians.map((t) => (
             <option key={t.id} value={t.id}>{technicianName(t)}{t.is_active ? "" : " (غير نشط)"}</option>
           ))}
+        </select>
+        <select
+          className="select select-sm w-40"
+          aria-label="الفئة"
+          value={category}
+          onChange={(e) => setParam("category", e.target.value)}
+        >
+          <option value="">كل الفئات</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.name_ar || c.name || c.name_en}{c.is_active === false ? " (مخفية)" : ""}</option>
+          ))}
+        </select>
+        <select
+          className="select select-sm w-40"
+          aria-label="المشروع"
+          value={project}
+          onChange={(e) => setParam("project", e.target.value)}
+        >
+          <option value="">كل المشاريع</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name_ar || p.name || p.name_en}</option>
+          ))}
+        </select>
+        <select
+          className="select select-sm w-36"
+          aria-label="وقت الزيارة المفضل"
+          value={slot}
+          onChange={(e) => setParam("preferred_slot", e.target.value)}
+        >
+          <option value="">كل الأوقات</option>
+          {SLOTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
         <select
           className="select select-sm w-40"

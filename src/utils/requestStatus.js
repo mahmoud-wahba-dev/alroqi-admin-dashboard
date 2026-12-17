@@ -21,7 +21,7 @@ export const QUOTE_ANSWER = {
 };
 
 // Statuses where a quote may be sent (first, revised, or after a reject).
-export const QUOTE_STATUSES = ["submitted", "reviewed", "quoted"];
+export const QUOTE_STATUSES = ["submitted", "reviewed", "quoted", "rejected"];
 
 // Statuses where the technician can be set or changed on its own.
 export const ASSIGN_STATUSES = ["quoted", "accepted", "scheduled", "in_progress"];
@@ -32,7 +32,8 @@ export const NEEDS_QUOTE_TAB = "needs-quote";
 
 /** The customer rejected the latest quote: staff should send a new one. */
 export const needsNewQuote = (request) =>
-  request?.status === "reviewed" && request?.quotes?.[0]?.answer === "rejected";
+  (request?.status === "reviewed" || request?.status === "rejected") &&
+  request?.quotes?.[0]?.answer === "rejected";
 
 /** Arabic name first, English as a fallback. */
 export const technicianName = (t) => (t ? t.name_ar || t.name_en || "" : "");

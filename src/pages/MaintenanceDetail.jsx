@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowRight, TriangleAlert } from "lucide-react";
+import { ArrowRight, MapPin, TriangleAlert } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
 import Status from "../components/ui/Status.jsx";
@@ -9,6 +9,7 @@ import QuoteHistory from "../components/ui/QuoteHistory.jsx";
 import AssignmentHistory from "../components/ui/AssignmentHistory.jsx";
 import TechnicianAvatar from "../components/ui/TechnicianAvatar.jsx";
 import TechnicianPicker from "../components/ui/TechnicianPicker.jsx";
+import Attachments from "../components/ui/Attachments.jsx";
 import { formatDateTime, formatNumber } from "../utils/format.js";
 import {
   REQUEST_STATUS, QUOTE_STATUSES, ASSIGN_STATUSES, needsNewQuote, technicianName,
@@ -25,6 +26,7 @@ const NEXT_STATUSES = {
   submitted: ["reviewed", "cancelled"],
   reviewed: ["cancelled"],
   quoted: ["cancelled"],
+  rejected: ["reviewed", "cancelled"],
   accepted: ["scheduled", "in_progress", "cancelled"],
   scheduled: ["in_progress", "cancelled"],
   in_progress: ["completed", "cancelled"],
@@ -51,6 +53,35 @@ function InfoRow({ label, value, ltr }) {
     <div className="grid grid-cols-[8.5rem_1fr] gap-3 border-b border-base-200 px-5 py-3 text-sm last:border-0">
       <dt className="text-base-content/70">{label}</dt>
       <dd className="min-w-0 break-words font-medium"><bdi dir={ltr ? "ltr" : "auto"}>{value}</bdi></dd>
+    </div>
+  );
+}
+
+// The unit's location, set by the owner in the app. Opens in the maps app or site.
+function LocationRow({ latitude, longitude }) {
+  const hasLocation = latitude != null && longitude != null && latitude !== "" && longitude !== "";
+  return (
+    <div className="grid grid-cols-[8.5rem_1fr] gap-3 border-b border-base-200 px-5 py-3 text-sm last:border-0">
+      <dt className="text-base-content/70">الموقع</dt>
+      <dd className="min-w-0 break-words font-medium">
+        {hasLocation ? (
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <bdi dir="ltr" className="tabular-nums">{latitude}, {longitude}</bdi>
+            <a
+              href={`https://www.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link link-primary inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <MapPin size={14} aria-hidden="true" />
+              فتح في الخرائط
+              <span className="sr-only">(يفتح في نافذة جديدة)</span>
+            </a>
+          </span>
+        ) : (
+          <span className="font-normal text-base-content/70">لم يحدد العميل موقع الوحدة بعد</span>
+        )}
+      </dd>
     </div>
   );
 }
@@ -259,6 +290,7 @@ export default function MaintenanceDetail() {
           <InfoRow label="الوصف" value={request.description} />
           <InfoRow label="الفئة" value={request.category_detail?.name} />
           <InfoRow label="الوحدة" value={request.unit_label} />
+          <LocationRow latitude={request.latitude} longitude={request.longitude} />
           <InfoRow label="وقت الزيارة المفضل" value={SLOT_LABEL[request.preferred_slot] && (
             <>{SLOT_LABEL[request.preferred_slot][0]} (<bdi dir="ltr">{SLOT_LABEL[request.preferred_slot][1]}</bdi>)</>
           )} />
@@ -321,6 +353,8 @@ export default function MaintenanceDetail() {
           </section>
         </div>
       </div>
+
+      <Attachments items={request.photos} />
 
       <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
         <QuoteHistory quotes={request.quotes} />

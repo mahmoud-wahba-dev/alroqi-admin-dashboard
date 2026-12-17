@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
 import {
@@ -22,7 +22,8 @@ import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_FORM = {
   name_en: "", name_ar: "", description_en: "", description_ar: "",
-  city_en: "", city_ar: "", district_en: "", district_ar: "", is_active: true,
+  city_en: "", city_ar: "", district_en: "", district_ar: "",
+  location: "", is_active: true,
 };
 
 export default function Projects() {
@@ -78,6 +79,7 @@ export default function Projects() {
       description_en: p.description_en || "", description_ar: p.description_ar || "",
       city_en: p.city_en || "", city_ar: p.city_ar || "",
       district_en: p.district_en || "", district_ar: p.district_ar || "",
+      location: p.location || "",
       is_active: p.is_active ?? true,
     });
     formModalRef.current?.showModal();
@@ -138,7 +140,7 @@ export default function Projects() {
         footer={<Pagination page={page} totalPages={totalPages} count={count} pageSize={PAGE_SIZE} onChange={setPage} />}>
         <table className="data-table">
           <thead>
-            <tr><th className="cell-index">#</th><th>المشروع</th><th>المدينة والحي</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
+            <tr><th className="cell-index">#</th><th>المشروع</th><th>المدينة والحي</th><th>الموقع</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
           </thead>
           <tbody>
             {projects.map((p, index) => (
@@ -153,6 +155,14 @@ export default function Projects() {
                   {(p.district_ar || p.district || p.district_en) && (
                     <span className="cell-sub">{p.district_ar || p.district || p.district_en}</span>
                   )}
+                </td>
+                <td className="cell-nowrap">
+                  {p.location ? (
+                    <span className="inline-flex items-center gap-1 text-xs">
+                      <MapPin size={13} aria-hidden="true" />
+                      {p.location}
+                    </span>
+                  ) : <span className="cell-muted">—</span>}
                 </td>
                 <td><Status tone={p.is_active ? "success" : undefined}>{p.is_active ? "نشط" : "غير نشط"}</Status></td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(p.updated_at)}</td>
@@ -209,6 +219,15 @@ export default function Projects() {
             <fieldset className="fieldset">
               <label className="label">الوصف (إنجليزي)</label>
               <textarea className="textarea textarea-bordered w-full" rows={2} value={form.description_en} onChange={set("description_en")} dir="ltr" />
+            </fieldset>
+            <fieldset className="fieldset">
+              <label className="label">
+                <MapPin size={14} className="inline-block align-middle me-1" aria-hidden="true" />
+                الموقع
+              </label>
+              <input className="input input-bordered w-full" placeholder="مثال: الرياض - حي النرجس"
+                value={form.location} onChange={set("location")} />
+              <p className="text-xs text-base-content/70 mt-1">الموقع العام للمشروع — يظهر لجميع الوحدات والعمارات التابعة له.</p>
             </fieldset>
             <label className="label cursor-pointer gap-3 justify-start">
               <input type="checkbox" className="checkbox checkbox-primary" checked={form.is_active}

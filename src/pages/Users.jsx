@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { KeyRound, Plus, Search, TriangleAlert, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
-import { getUsers, createUser, updateUser } from "../services/usersService.js";
+import { getUsers, createUser, updateUser, deleteUser } from "../services/usersService.js";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
@@ -28,6 +28,9 @@ const TABS = [
 // Staff who can sign in: only they can get a setup link.
 const canGetSetupLink = (u) => Boolean(u?.is_staff && u?.is_active);
 
+// A deleted account that had history is kept with phone "deleted-…".
+const isDeletedAccount = (u) => Boolean(u?.phone?.startsWith("deleted-"));
+
 function tabIndexFromParams(params) {
   if (params.get("verified") === "pending") return 2;
   if (params.get("is_staff") === "true") return 1;
@@ -50,7 +53,10 @@ export default function Users() {
   const [createForm, setCreateForm] = useState({ name: "", phone: "", is_staff: false });
   const [submitting, setSubmitting] = useState(false);
   const [linkUser, setLinkUser] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
   const editModalRef = useRef(null);
+  const deleteModalRef = useRef(null);
   const createModalRef = useRef(null);
 
   // Only a superuser may make staff, edit staff accounts or create setup links.
@@ -122,6 +128,31 @@ export default function Users() {
       if (isSuperuser && gainedAccess) setLinkUser(saved);
     } catch (err) {
       toastError(err);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Only a superuser may delete, never a superuser account or their own.
+  const canDelete = (u) => isSuperuser && !u.is_superuser && u.id !== me?.id && !isDeletedAccount(u);
+
+  function openDelete(u) {
+    setDeleting(u);
+    setDeleteError("");
+    deleteModalRef.current?.showModal();
+  }
+
+  async function handleDelete() {
+    setSubmitting(true);
+    setDeleteError("");
+    try {
+      await deleteUser(deleting.id);
+      toast.success("تم حذف الحساب");
+      deleteModalRef.current?.close();
+      load();
+    } catch (err) {
+      if (err.status === 400) setDeleteError(err.detail || err.message);
+      else toastError(err);
     } finally {
       setSubmitting(false);
     }
@@ -226,7 +257,11 @@ export default function Users() {
                         <KeyRound size={16} strokeWidth={1.9} />
                       </button>
                     )}
-                    <RowActions name={u.name || u.phone} onEdit={() => openEdit(u)} />
+                    <RowActions
+                      name={u.name || u.phone}
+                      onEdit={() => openEdit(u)}
+                      onDelete={canDelete(u) ? () => openDelete(u) : undefined}
+                    />
                   </div>
                 </td>
               </tr>
@@ -337,6 +372,31 @@ export default function Users() {
               </button>
             </div>
           </form>
+        </div>
+        <form method="dialog" className="modal-backdrop"><button>close</button></form>
+      </dialog>
+
+      {/* Delete Modal (superusers only) */}
+      <dialog ref={deleteModalRef} className="modal">
+        <div className="modal-box">
+          <h3 className="font-bold text-lg">حذف الحساب</h3>
+          <p className="py-3">
+            هل تريد حذف حساب <strong><bdi>{deleting?.name || deleting?.phone}</bdi></strong>؟
+          </p>
+          <ul className="list-disc space-y-1 ps-5 text-sm text-base-content/80">
+            <li>تُلغى طلبات الصيانة المفتوحة.</li>
+            <li>تُفك الوحدة المرتبطة بالحساب.</li>
+            <li>يُحذف الاسم ورقم الجوال والجهاز المسجل.</li>
+            <li>إن كان للحساب سجل طلبات يبقى السجل بدون بيانات الشخص.</li>
+          </ul>
+          <div className="alert alert-warning mt-3 text-sm">لا يمكن التراجع عن الحذف. لإيقاف الحساب مؤقتاً عطّله من «تعديل» بدلاً من حذفه.</div>
+          {deleteError && <div role="alert" className="alert alert-error mt-3 text-sm">{deleteError}</div>}
+          <div className="modal-action">
+            <form method="dialog"><button className="btn btn-ghost">إلغاء</button></form>
+            <button className="btn btn-error" onClick={handleDelete} disabled={submitting}>
+              {submitting ? <span className="loading loading-spinner loading-sm" /> : "حذف نهائي"}
+            </button>
+          </div>
         </div>
         <form method="dialog" className="modal-backdrop"><button>close</button></form>
       </dialog>
