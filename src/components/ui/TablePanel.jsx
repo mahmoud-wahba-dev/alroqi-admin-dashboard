@@ -1,6 +1,8 @@
+import { Inbox } from "lucide-react";
+
 // Frame shared by every data table: loading rows, empty state and footer.
 // Children is a <table className="data-table">.
-export default function TablePanel({ loading, empty, emptyTitle, emptyHint, footer, children }) {
+export default function TablePanel({ loading, empty, emptyTitle, emptyHint, emptyIcon: EmptyIcon = Inbox, footer, children }) {
   // `relative` keeps screen-reader-only labels inside the scroll area; without
   // it they widen the whole page on small screens.
   let body = <div className="relative overflow-x-auto">{children}</div>;
@@ -20,9 +22,12 @@ export default function TablePanel({ loading, empty, emptyTitle, emptyHint, foot
     );
   } else if (empty) {
     body = (
-      <div className="px-6 py-14 text-center">
+      <div className="flex flex-col items-center px-6 py-14 text-center">
+        <span className="mb-3 grid size-12 place-items-center rounded-2xl bg-base-200 text-base-content/55" aria-hidden="true">
+          <EmptyIcon size={22} />
+        </span>
         <p className="font-semibold">{emptyTitle}</p>
-        {emptyHint && <p className="mt-1 text-sm text-base-content/70">{emptyHint}</p>}
+        {emptyHint && <p className="mt-1 max-w-sm text-sm text-base-content/70">{emptyHint}</p>}
       </div>
     );
   }

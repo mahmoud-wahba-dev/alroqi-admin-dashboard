@@ -247,11 +247,11 @@ export default function LegalPages() {
             <h3 className="text-lg font-bold">
               {editingId ? "تعديل" : "إنشاء"} {typeLabel(editingType)}
             </h3>
-            <div role="tablist" aria-label="طريقة العرض" className="tabs tabs-box tabs-sm">
-              <button type="button" role="tab" aria-selected={!preview} className={`tab ${!preview ? "tab-active" : ""}`} onClick={() => setPreview(false)}>
+            <div role="tablist" aria-label="طريقة العرض" className="seg-tabs" data-size="sm">
+              <button type="button" role="tab" aria-selected={!preview} className="seg-tab" onClick={() => setPreview(false)}>
                 <Pencil size={14} aria-hidden="true" className="me-1" /> تحرير
               </button>
-              <button type="button" role="tab" aria-selected={preview} className={`tab ${preview ? "tab-active" : ""}`} onClick={() => setPreview(true)}>
+              <button type="button" role="tab" aria-selected={preview} className="seg-tab" onClick={() => setPreview(true)}>
                 <Eye size={14} aria-hidden="true" className="me-1" /> معاينة
               </button>
             </div>

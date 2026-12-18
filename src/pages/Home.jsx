@@ -1,79 +1,145 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Wrench, Building2, Users, ArrowLeft, BadgeCheck, ReceiptText } from "lucide-react";
-import { getAdminRequests, getAllAdminRequests } from "../services/maintenanceService.js";
-import { getUnits } from "../services/propertiesService.js";
+import {
+  Wrench, CircleCheck, Banknote, Users, RefreshCw, ArrowLeft,
+  BadgePercent, Receipt, MessageCircleReply, Timer,
+} from "lucide-react";
+import { getAdminRequests } from "../services/maintenanceService.js";
+import { useDashboardStats } from "../utils/dashboardStatsCache.js";
 import { toastError } from "../utils/toastError.js";
+import StatCard from "../components/ui/StatCard.jsx";
+import ChartCard, { LegendItem } from "../components/ui/ChartCard.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import Status from "../components/ui/Status.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
-import { formatDateTime, rowNumber } from "../utils/format.js";
-import { REQUEST_STATUS, NEEDS_QUOTE_TAB, needsNewQuote } from "../utils/requestStatus.js";
+import TimeChart from "../components/charts/TimeChart.jsx";
+import { monthAxisLabel, monthFullLabel, dayAxisLabel, dayShortLabel, dayFullLabel } from "../components/charts/chartUtils.js";
+import { formatDateTime, formatNumber, rowNumber } from "../utils/format.js";
+import { REQUEST_STATUS } from "../utils/requestStatus.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
 
-const STAT_STATUSES = [
-  { key: "submitted", label: "مُرسل" },
-  { key: "quoted", label: "ينتظر الموافقة" },
-  { key: "in_progress", label: "جارٍ التنفيذ" },
-  { key: "completed", label: "مكتمل" },
+const CHART_1 = "var(--chart-1)";
+const CHART_2 = "var(--chart-2)";
+const CHART_MUTED = "var(--chart-muted)";
+
+// What staff should act on, each linked to the list that holds it.
+const TODO = [
+  { key: "to_review", label: "طلبات جديدة", hint: "بانتظار المراجعة", to: "/maintenance?tab=submitted" },
+  { key: "to_quote", label: "بانتظار عرض السعر", hint: "قيد المراجعة", to: "/maintenance?tab=reviewed" },
+  { key: "to_schedule", label: "بانتظار الجدولة", hint: "وافق العميل على السعر", to: "/maintenance?tab=accepted" },
+  { key: "needs_technician", label: "بلا فني", hint: "عمل متفق عليه دون فني نشط", to: "/maintenance?technician=none" },
+  { key: "claims_to_verify", label: "ملكيات للتحقق", hint: "وحدات ربطها عملاء بحساباتهم", to: "/users?verified=pending" },
+  { key: "urgent_open", label: "عاجلة مفتوحة", hint: "طلبات بأولوية عاجلة", to: "/maintenance?priority=urgent", urgent: true },
 ];
 
-const QUICK_LINKS = [
-  { to: "/maintenance", label: "طلبات الصيانة", desc: "مراجعة وإدارة الطلبات", icon: Wrench },
-  { to: "/projects", label: "المشاريع", desc: "إدارة المشاريع والوحدات", icon: Building2 },
-  { to: "/users?verified=pending", label: "المستخدمون", desc: "التحقق من ملكية الوحدات", icon: Users },
-];
+const SAR = "ر.س";
 
-export default function Home() {
-  const [counts, setCounts] = useState({});
-  const [pendingOwnership, setPendingOwnership] = useState(null);
-  const [needsQuote, setNeedsQuote] = useState(null);
+/** Hours as hours under two days, otherwise as days. */
+function formatDuration(hours) {
+  if (hours == null) return "—";
+  if (hours < 48) return `${formatNumber(Math.round(hours * 10) / 10)} ساعة`;
+  return `${formatNumber(Math.round((hours / 24) * 10) / 10)} يوم`;
+}
+
+/** Four service numbers that have no trend in the payload, so no chart. */
+function PerformanceCard({ money, requests, loading }) {
+  const rows = [
+    {
+      icon: BadgePercent,
+      tone: "success",
+      label: "قبول عروض الأسعار",
+      value: money?.acceptance_rate == null ? "—" : `${formatNumber(money.acceptance_rate)}%`,
+    },
+    { icon: Receipt, tone: "primary", label: "متوسط قيمة الطلب", value: `${formatNumber(money?.avg_completed_value)} ${SAR}` },
+    { icon: MessageCircleReply, tone: "info", label: "متوسط أول رد", value: formatDuration(requests?.avg_first_response_hours) },
+    { icon: Timer, tone: "navy", label: "متوسط مدة الإنجاز", value: formatDuration(requests?.avg_completion_hours) },
+  ];
+  return (
+    <ChartCard title="مؤشرات الأداء" subtitle="عروض الأسعار وسرعة الخدمة" loading={loading}>
+      <dl className="-my-2">
+        {rows.map(({ icon: Icon, tone, label, value }) => (
+          <div key={label} className="flex items-center justify-between gap-3 border-b border-(--rule) py-3 last:border-0">
+            <dt className="flex min-w-0 items-center gap-3 text-sm text-base-content/75">
+              <span className="icon-chip" data-size="sm" data-tone={tone} aria-hidden="true">
+                <Icon size={16} />
+              </span>
+              {label}
+            </dt>
+            <dd className="text-sm font-bold whitespace-nowrap">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </ChartCard>
+  );
+}
+
+function TodoBanner({ todo, loading }) {
+  const total = TODO.reduce((sum, item) => sum + (todo?.[item.key] ?? 0), 0);
+  return (
+    <section className="todo-banner" aria-labelledby="todo-title">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 id="todo-title" className="text-lg font-bold">مهام بانتظارك</h2>
+          <p className="todo-banner__lede mt-0.5">
+            {loading ? "جارٍ التحميل…" : total ? `${formatNumber(total)} عنصراً يحتاج إجراءً منك` : "لا توجد مهام معلّقة الآن"}
+          </p>
+        </div>
+        <Link to="/maintenance" className="btn btn-sm border-0 bg-white/12 text-white hover:bg-white/20">
+          كل الطلبات <ArrowLeft size={15} aria-hidden="true" />
+        </Link>
+      </div>
+      <ul className="grid gap-2.5 @lg:grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-6">
+        {TODO.map((item) => {
+          const count = todo?.[item.key] ?? 0;
+          return (
+            <li key={item.key} className="min-w-0">
+              <Link
+                to={item.to}
+                className="todo-chip h-full"
+                data-urgent={(item.urgent && count > 0) || undefined}
+                data-empty={(!loading && count === 0) || undefined}
+              >
+                <span className="todo-chip__count">
+                  {loading ? <span className="skeleton block h-6 w-6 bg-white/20" /> : formatNumber(count)}
+                </span>
+                <span className="todo-chip__label">
+                  {item.label}
+                  <span className="todo-chip__hint">{item.hint}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function StatsError({ error, onRetry }) {
+  return (
+    <div role="alert" className="surface flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+      <div>
+        <p className="font-semibold">تعذر تحميل الإحصائيات</p>
+        <p className="mt-0.5 text-sm text-base-content/70">{error?.message}</p>
+      </div>
+      <button type="button" className="btn btn-sm" onClick={onRetry}>
+        <RefreshCw size={15} aria-hidden="true" /> إعادة المحاولة
+      </button>
+    </div>
+  );
+}
+
+function RecentRequests() {
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sortDir, setSortDir] = useState("desc");
 
   useEffect(() => {
-    async function loadCounts() {
-      const fetches = await Promise.allSettled([
-        ...STAT_STATUSES.map((s) =>
-          getAdminRequests({ status: s.key, page_size: 1 }).then((d) => ({
-            key: s.key,
-            count: d?.count ?? 0,
-          }))
-        ),
-        getUnits({ ownership: "pending", page_size: 1 }).then((d) => ({
-          key: "pending_ownership",
-          count: d?.count ?? 0,
-        })),
-        // No API filter for this: count the reviewed requests whose last quote was rejected.
-        getAllAdminRequests({ status: "reviewed" }).then((all) => ({
-          key: "needs_quote",
-          count: all.filter(needsNewQuote).length,
-        })),
-      ]);
-      const countMap = {};
-      let pendingCount = 0;
-      let needsQuoteCount = 0;
-      fetches.forEach((r) => {
-        if (r.status === "fulfilled") {
-          if (r.value.key === "pending_ownership") pendingCount = r.value.count;
-          else if (r.value.key === "needs_quote") needsQuoteCount = r.value.count;
-          else countMap[r.value.key] = r.value.count;
-        } else toastError(r.reason);
-      });
-      setPendingOwnership(pendingCount);
-      setNeedsQuote(needsQuoteCount);
-      setCounts(countMap);
-    }
-    loadCounts();
-  }, []);
-
-  useEffect(() => {
     let cancelled = false;
     setLoading(true);
     getAdminRequests({ page_size: 5, ordering: orderingParam(sortDir) })
-      .then((recentData) => {
-        if (!cancelled) setRecent(sortByUpdatedAt(recentData?.results ?? [], sortDir));
+      .then((data) => {
+        if (!cancelled) setRecent(sortByUpdatedAt(data?.results ?? [], sortDir));
       })
       .catch((err) => {
         if (!cancelled) toastError(err);
@@ -85,105 +151,207 @@ export default function Home() {
   }, [sortDir]);
 
   return (
-    <div className="space-y-6">
+    <section aria-labelledby="recent-title" className="!py-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="recent-title" className="text-base font-bold">أحدث الطلبات</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <SortByUpdated value={sortDir} onChange={setSortDir} />
+          <Link to="/maintenance" className="btn btn-ghost btn-sm">عرض الكل</Link>
+        </div>
+      </div>
+      <TablePanel loading={loading} empty={recent.length === 0} emptyTitle="لا توجد طلبات حتى الآن" emptyIcon={Wrench}>
+        <table className="data-table">
+          <thead>
+            <tr><th className="cell-index">#</th><th>الطلب</th><th>الوحدة</th><th>الحالة</th><th>آخر تحديث</th></tr>
+          </thead>
+          <tbody>
+            {recent.map((r, index) => (
+              <tr key={r.id}>
+                <td className="cell-index">{rowNumber(index)}</td>
+                <td className="max-w-80">
+                  <Link to={`/maintenance/${r.id}`} className="cell-title truncate"><bdi>{r.title}</bdi></Link>
+                  <span className="cell-sub"><bdi dir="ltr">{r.reference}</bdi></span>
+                </td>
+                <td className="cell-nowrap">{r.unit_label || "—"}</td>
+                <td><Status tone={REQUEST_STATUS[r.status]?.tone}>{REQUEST_STATUS[r.status]?.label || r.status}</Status></td>
+                <td className="cell-muted cell-nowrap">{formatDateTime(r.updated_at || r.created_at)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TablePanel>
+    </section>
+  );
+}
+
+export default function Home() {
+  const { stats, error, loading: statsLoading, retry } = useDashboardStats();
+  const loading = statsLoading && !stats;
+  const failed = !stats && error;
+
+  const requests = stats?.requests;
+  const money = stats?.money;
+  const customers = stats?.customers;
+  const todo = stats?.todo;
+
+  const monthly = requests?.monthly ?? [];
+  const daily = requests?.daily ?? [];
+  const months = monthly.map((m) => ({ key: m.month, axisLabel: monthAxisLabel(m.month), fullLabel: monthFullLabel(m.month) }));
+  const days = daily.map((d) => ({
+    key: d.date,
+    axisLabel: dayAxisLabel(d.date),
+    shortLabel: dayShortLabel(d.date),
+    fullLabel: dayFullLabel(d.date),
+  }));
+  const lastMonth = monthly[monthly.length - 1];
+
+  // Columns follow the width beside the sidebar (a container query), not the
+  // window, so the four KPI cards stay on one row whether the sidebar is open or not.
+  return (
+    <div className="@container space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">لوحة التحكم</h1>
-        <p className="text-base-content/70 text-sm mt-1">مرحباً بك في لوحة إدارة الرقي</p>
+        <h1 className="text-2xl font-bold">الرئيسية</h1>
+        <p className="mt-1 text-sm text-base-content/70">
+          نظرة عامة على الطلبات والإيرادات
+          {stats?.generated_at && <> · آخر تحديث {formatDateTime(stats.generated_at)}</>}
+        </p>
       </div>
 
-      {/* Request counts, in one band */}
-      <dl className="panel grid grid-cols-2 gap-px !bg-base-300 lg:grid-cols-4">
-        {STAT_STATUSES.map((s) => (
-          <div key={s.key} className="bg-base-100 px-5 py-4">
-            <dt>
-              <Status tone={REQUEST_STATUS[s.key].tone}>{s.label}</Status>
-            </dt>
-            <dd className="mt-2 text-3xl font-bold tabular-nums">
-              {loading ? <div className="skeleton h-9 w-12" /> : (counts[s.key] ?? "—")}
-            </dd>
+      {failed ? (
+        <StatsError error={error} onRetry={retry} />
+      ) : (
+        <>
+          <div className="stat-grid grid gap-4 @lg:grid-cols-2 @min-[46rem]:grid-cols-4">
+            <StatCard
+              title="الطلبات المفتوحة"
+              icon={Wrench}
+              tone="navy"
+              to="/maintenance"
+              loading={loading}
+              value={formatNumber(requests?.open)}
+              unit="طلب"
+              caption={`منها ${formatNumber(todo?.urgent_open)} عاجل`}
+            />
+            <StatCard
+              title="مكتملة هذا الشهر"
+              icon={CircleCheck}
+              tone="success"
+              to="/maintenance?tab=completed"
+              loading={loading}
+              value={formatNumber(requests?.completed_this_month)}
+              unit="طلب"
+              caption={`${formatNumber(requests?.created_this_month)} طلب جديد هذا الشهر`}
+            />
+            <StatCard
+              title="إيرادات الشهر"
+              icon={Banknote}
+              tone="primary"
+              loading={loading}
+              value={formatNumber(money?.revenue_this_month)}
+              unit={SAR}
+              caption={`الإجمالي ${formatNumber(money?.revenue_total)} ${SAR}`}
+            />
+            <StatCard
+              title="العملاء"
+              icon={Users}
+              tone="info"
+              to="/users"
+              loading={loading}
+              value={formatNumber(customers?.total)}
+              unit="عميل"
+              caption={`${formatNumber(customers?.new_this_month)} جديد هذا الشهر`}
+            />
           </div>
-        ))}
-      </dl>
 
-      <Link
-        to="/users?verified=pending"
-        className="panel flex items-center gap-4 px-5 py-4 transition-colors hover:bg-base-200"
-      >
-        <BadgeCheck size={22} className="shrink-0 text-accent" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Status tone="warning">بانتظار التحقق من الملكية</Status>
+          <TodoBanner todo={todo} loading={loading} />
+
+          <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
+            <ChartCard
+              className="@4xl:col-span-2"
+              title="حركة الطلبات"
+              subtitle="آخر 6 أشهر: الجديدة والمكتملة والملغاة"
+              loading={loading}
+              legend={
+                <>
+                  <LegendItem color={CHART_1} shape="line">جديدة</LegendItem>
+                  <LegendItem color={CHART_2} shape="line">مكتملة</LegendItem>
+                  <LegendItem color={CHART_MUTED} shape="line">ملغاة</LegendItem>
+                </>
+              }
+            >
+              {lastMonth && (
+                <TimeChart
+                  kind="line"
+                  categories={months}
+                  series={[
+                    { key: "created", label: "جديدة", color: CHART_1, values: monthly.map((m) => m.created) },
+                    { key: "completed", label: "مكتملة", color: CHART_2, values: monthly.map((m) => m.completed) },
+                    { key: "cancelled", label: "ملغاة", color: CHART_MUTED, values: monthly.map((m) => m.cancelled), muted: true },
+                  ]}
+                  endLabels
+                  height={250}
+                  label={`حركة الطلبات في آخر 6 أشهر. في ${monthFullLabel(lastMonth.month)}: ${lastMonth.created} جديدة و${lastMonth.completed} مكتملة و${lastMonth.cancelled} ملغاة.`}
+                  caption="حركة الطلبات في آخر 6 أشهر"
+                  categoryHeader="الشهر"
+                />
+              )}
+            </ChartCard>
+
+            <ChartCard
+              title="آخر 7 أيام"
+              subtitle="الطلبات الجديدة والمكتملة يومياً"
+              loading={loading}
+              legend={
+                <>
+                  <LegendItem color={CHART_1}>جديدة</LegendItem>
+                  <LegendItem color={CHART_2}>مكتملة</LegendItem>
+                </>
+              }
+            >
+              {days.length > 0 && (
+                <TimeChart
+                  kind="column"
+                  height={250}
+                  categories={days}
+                  series={[
+                    { key: "created", label: "جديدة", color: CHART_1, values: daily.map((d) => d.created) },
+                    { key: "completed", label: "مكتملة", color: CHART_2, values: daily.map((d) => d.completed) },
+                  ]}
+                  label={`الطلبات في آخر 7 أيام: ${daily.reduce((s, d) => s + d.created, 0)} جديدة و${daily.reduce((s, d) => s + d.completed, 0)} مكتملة.`}
+                  caption="الطلبات الجديدة والمكتملة في آخر 7 أيام"
+                  categoryHeader="اليوم"
+                />
+              )}
+            </ChartCard>
           </div>
-          <p className="mt-1 text-xs text-base-content/70">وحدات مرتبطة بحسابات وتنتظر موافقتك</p>
-        </div>
-        <span className="text-3xl font-bold tabular-nums">
-          {pendingOwnership == null ? <span className="skeleton inline-block h-9 w-10" /> : pendingOwnership}
-        </span>
-        <ArrowLeft size={15} className="shrink-0 text-base-content/50" />
-      </Link>
 
-      <Link
-        to={`/maintenance?tab=${NEEDS_QUOTE_TAB}`}
-        className="panel flex items-center gap-4 px-5 py-4 transition-colors hover:bg-base-200"
-      >
-        <ReceiptText size={22} className="shrink-0 text-accent" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Status tone="warning">يحتاج عرض سعر جديد</Status>
+          <div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
+            <ChartCard
+              className="@4xl:col-span-2"
+              title="الإيرادات الشهرية"
+              subtitle={`سعر العرض المقبول للطلبات المكتملة، آخر 6 أشهر (${SAR})`}
+              loading={loading}
+            >
+              {lastMonth && (
+                <TimeChart
+                  kind="column"
+                  height={220}
+                  categories={months}
+                  series={[{ key: "revenue", label: "الإيرادات", color: CHART_1, values: monthly.map((m) => Number(m.revenue) || 0) }]}
+                  unit={SAR}
+                  label={`الإيرادات في آخر 6 أشهر. في ${monthFullLabel(lastMonth.month)}: ${formatNumber(lastMonth.revenue)} ${SAR}.`}
+                  caption="الإيرادات الشهرية"
+                  categoryHeader="الشهر"
+                />
+              )}
+            </ChartCard>
+
+            <PerformanceCard money={money} requests={requests} loading={loading} />
           </div>
-          <p className="mt-1 text-xs text-base-content/70">طلبات رفض فيها العميل آخر عرض سعر</p>
-        </div>
-        <span className="text-3xl font-bold tabular-nums">
-          {needsQuote == null ? <span className="skeleton inline-block h-9 w-10" /> : needsQuote}
-        </span>
-        <ArrowLeft size={15} className="shrink-0 text-base-content/50" />
-      </Link>
+        </>
+      )}
 
-      {/* Quick links */}
-      <nav aria-label="روابط سريعة" className="panel grid grid-cols-1 gap-px !bg-base-300 sm:grid-cols-3">
-        {QUICK_LINKS.map((item) => (
-          <Link key={item.to} to={item.to} className="group flex items-center gap-3 bg-base-100 px-5 py-3.5 transition-colors hover:bg-base-200">
-            <item.icon size={18} className="shrink-0 text-accent" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">{item.label}</span>
-              <span className="block truncate text-xs text-base-content/70">{item.desc}</span>
-            </span>
-            <ArrowLeft size={15} className="shrink-0 text-base-content/50 transition-transform group-hover:-translate-x-0.5" />
-          </Link>
-        ))}
-      </nav>
-
-      {/* Recent requests */}
-      <section className="!py-0">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">أحدث الطلبات</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <SortByUpdated value={sortDir} onChange={setSortDir} />
-            <Link to="/maintenance" className="btn btn-ghost btn-sm">عرض الكل</Link>
-          </div>
-        </div>
-        <TablePanel loading={loading} empty={recent.length === 0} emptyTitle="لا توجد طلبات حتى الآن">
-          <table className="data-table">
-            <thead>
-              <tr><th className="cell-index">#</th><th>الطلب</th><th>الوحدة</th><th>الحالة</th><th>آخر تحديث</th></tr>
-            </thead>
-            <tbody>
-              {recent.map((r, index) => (
-                <tr key={r.id}>
-                  <td className="cell-index">{rowNumber(index)}</td>
-                  <td className="max-w-80">
-                    <Link to={`/maintenance/${r.id}`} className="cell-title truncate"><bdi>{r.title}</bdi></Link>
-                    <span className="cell-sub"><bdi dir="ltr">{r.reference}</bdi></span>
-                  </td>
-                  <td className="cell-nowrap">{r.unit_label || "—"}</td>
-                  <td><Status tone={REQUEST_STATUS[r.status]?.tone}>{REQUEST_STATUS[r.status]?.label || r.status}</Status></td>
-                  <td className="cell-muted cell-nowrap">{formatDateTime(r.updated_at || r.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TablePanel>
-      </section>
+      <RecentRequests />
     </div>
   );
 }

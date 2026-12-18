@@ -206,10 +206,10 @@ export default function Settings() {
     <div className="space-y-5">
       <PageHeader title="الإعدادات" subtitle="بيانات التطبيق التي تظهر للعملاء" />
 
-      <div role="tablist" className="tabs tabs-border border-b border-base-300">
+      <div role="tablist" aria-label="أقسام الإعدادات" className="seg-tabs">
         {TABS.map((t) => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key}
-            className={`tab ${tab === t.key ? "tab-active font-semibold" : ""}`} onClick={() => setTab(t.key)}>
+          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
+            className="seg-tab" onClick={() => setTab(t.key)}>
             {t.label}
           </button>
         ))}

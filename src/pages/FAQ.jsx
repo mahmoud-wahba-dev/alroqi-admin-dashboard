@@ -236,10 +236,10 @@ export default function FAQ() {
         </button>
       </PageHeader>
 
-      <div role="tablist" className="tabs tabs-border border-b border-base-300">
+      <div role="tablist" aria-label="المحتوى" className="seg-tabs">
         {[["questions", "الأسئلة"], ["categories", "الفئات"]].map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key}
-            className={`tab ${tab === key ? "tab-active font-semibold" : ""}`} onClick={() => setTab(key)}>
+          <button key={key} type="button" role="tab" aria-selected={tab === key}
+            className="seg-tab" onClick={() => setTab(key)}>
             {label}
           </button>
         ))}

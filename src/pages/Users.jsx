@@ -195,10 +195,10 @@ export default function Users() {
         </button>
       </PageHeader>
 
-      <div role="tablist" className="tabs tabs-border border-b border-base-300">
+      <div role="tablist" aria-label="نوع الحساب" className="seg-tabs">
         {TABS.map((t, i) => (
-          <button key={t.label} role="tab" aria-selected={activeTab === i}
-            className={`tab ${activeTab === i ? "tab-active font-semibold" : ""}`}
+          <button key={t.label} type="button" role="tab" aria-selected={activeTab === i}
+            className="seg-tab"
             onClick={() => selectTab(i)}>
             {t.label}
           </button>

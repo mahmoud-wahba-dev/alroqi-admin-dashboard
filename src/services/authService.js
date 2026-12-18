@@ -16,6 +16,7 @@
 import { api } from "../utils/api.js";
 import { saveSession, clearTokens } from "../utils/storage.js";
 import { resetCurrentUser } from "../utils/currentUserCache.js";
+import { resetDashboardStats } from "../utils/dashboardStatsCache.js";
 
 const PUBLIC = { auth: false };
 const BASE = "/api/auth/admin";
@@ -37,6 +38,7 @@ export function signIn(session) {
     throw Object.assign(new Error("ليس لديك صلاحية الدخول إلى لوحة التحكم"), { status: 403 });
   }
   resetCurrentUser();
+  resetDashboardStats();
   saveSession(session);
 }
 
@@ -44,5 +46,6 @@ export function signIn(session) {
 // this browser only.
 export function signOut() {
   resetCurrentUser();
+  resetDashboardStats();
   clearTokens();
 }

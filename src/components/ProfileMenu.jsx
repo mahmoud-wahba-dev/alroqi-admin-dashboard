@@ -212,8 +212,10 @@ export default function ProfileMenu({ placement }) {
         popoverTarget={panelId}
         aria-label={name ? `حساب ${name}` : "جارٍ تحميل الحساب"}
         aria-busy={loading || undefined}
-        className={`flex items-center gap-3 rounded-field p-1.5 text-start transition-colors hover:bg-base-300/60 focus-visible:outline-2 focus-visible:outline-accent ${
-          inSidebar ? "w-full is-drawer-close:justify-center is-drawer-close:p-0.5" : ""
+        className={`flex items-center gap-3 rounded-field text-start transition-colors hover:bg-base-300/60 focus-visible:outline-2 focus-visible:outline-accent ${
+          inSidebar
+            ? "w-full border border-base-300 bg-base-200/60 p-2 is-drawer-close:justify-center is-drawer-close:border-transparent is-drawer-close:bg-transparent is-drawer-close:p-0.5"
+            : "p-1.5"
         }`}
       >
         {loading && !sessionName ? <AvatarSkeleton /> : <Initial user={user ?? { name: sessionName }} />}

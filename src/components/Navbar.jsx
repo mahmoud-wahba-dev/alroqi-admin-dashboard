@@ -1,19 +1,23 @@
-import { PanelLeft } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { Menu } from "lucide-react";
 import ProfileMenu from "./ProfileMenu.jsx";
+import { pageTitle } from "../config/nav.js";
 
 function Navbar() {
+  const { pathname } = useLocation();
+
   return (
-    <nav className="navbar sticky top-0 z-10 w-full gap-2 border-b border-base-300 bg-base-100 px-3 md:px-5">
+    <header className="navbar sticky top-0 z-10 min-h-16 w-full gap-3 border-b border-base-300 bg-base-100/95 px-3 backdrop-blur md:px-6">
       <label
         htmlFor="dashboard-drawer"
-        aria-label="فتح القائمة الجانبية"
-        className="btn btn-square btn-ghost drawer-button"
+        aria-label="فتح القائمة الجانبية أو طيّها"
+        className="btn btn-square btn-ghost btn-sm drawer-button border border-base-300"
       >
-        <PanelLeft size={16} />
+        <Menu size={17} />
       </label>
-      <div className="flex-1 px-2 font-semibold">لوحة التحكم</div>
+      <p className="flex-1 truncate text-lg font-bold">{pageTitle(pathname)}</p>
       <ProfileMenu placement="navbar" />
-    </nav>
+    </header>
   );
 }
 

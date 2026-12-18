@@ -17,6 +17,7 @@ import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { formatDateTime, formatNumber, rowNumber } from "../utils/format.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
+import { UNIT_STATUSES, UNIT_STATUS_LABEL, UNIT_STATUS_TONE } from "../utils/unitStatus.js";
 
 const UNIT_TYPES = [
   { value: "apartment", label: "شقة" },
@@ -26,16 +27,8 @@ const UNIT_TYPES = [
   { value: "office", label: "مكتب" },
   { value: "shop", label: "محل" },
 ];
-const UNIT_STATUSES = [
-  { value: "available", label: "متاحة" },
-  { value: "sold", label: "مُباعة" },
-  { value: "reserved", label: "محجوزة" },
-];
 const UNIT_TYPE_LABEL = Object.fromEntries(UNIT_TYPES.map((t) => [t.value, t.label]));
-const UNIT_STATUS_LABEL = { available: "متاحة", sold: "مُباعة", reserved: "محجوزة" };
 const EMPTY_FORM = { building: "", number: "", floor: 1, unit_type: "apartment", area: "", bedrooms: 1, bathrooms: 1, price: "", status: "available" };
-
-const STATUS_TONE = { available: "success", reserved: "warning", sold: "info" };
 
 export default function Units() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -246,7 +239,7 @@ export default function Units() {
                 <td>{UNIT_TYPE_LABEL[u.unit_type] || u.unit_type || "—"}</td>
                 <td><bdi>{formatNumber(u.area)}</bdi></td>
                 <td className="font-semibold"><bdi>{formatNumber(u.price)}</bdi></td>
-                <td><Status tone={STATUS_TONE[u.status]}>{UNIT_STATUS_LABEL[u.status] || u.status}</Status></td>
+                <td><Status tone={UNIT_STATUS_TONE[u.status]}>{UNIT_STATUS_LABEL[u.status] || u.status}</Status></td>
                 <td className="cell-nowrap">
                   {!u.owner ? (
                     <span className="cell-muted">—</span>

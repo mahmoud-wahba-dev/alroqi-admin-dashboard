@@ -28,6 +28,11 @@ const TABS = [
   { key: "cancelled", label: "ملغى" },
 ];
 
+const PRIORITIES = [
+  { key: "normal", label: "عادي" },
+  { key: "urgent", label: "عاجل" },
+];
+
 const SLOTS = [
   { key: "morning", label: "صباحي (9–1)" },
   { key: "evening", label: "مسائي (4–8)" },
@@ -41,6 +46,7 @@ export default function Maintenance() {
   const category = searchParams.get("category") ?? "";
   const project = searchParams.get("project") ?? "";
   const slot = SLOTS.some((s) => s.key === searchParams.get("preferred_slot")) ? searchParams.get("preferred_slot") : "";
+  const priority = PRIORITIES.some((p) => p.key === searchParams.get("priority")) ? searchParams.get("priority") : "";
 
   const [requests, setRequests] = useState([]);
   const [meta, setMeta] = useState({});
@@ -48,7 +54,6 @@ export default function Maintenance() {
   const [technicians, setTechnicians] = useState([]);
   const [categories, setCategories] = useState([]);
   const [projects, setProjects] = useState([]);
-  const [priority, setPriority] = useState("");
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
@@ -179,11 +184,10 @@ export default function Maintenance() {
           className="select select-sm w-40"
           aria-label="الأولوية"
           value={priority}
-          onChange={(e) => { setPriority(e.target.value); setPage(1); }}
+          onChange={(e) => setParam("priority", e.target.value)}
         >
           <option value="">كل الأولويات</option>
-          <option value="normal">عادي</option>
-          <option value="urgent">عاجل</option>
+          {PRIORITIES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
         </select>
         <form onSubmit={handleSearch}>
           <label className="input input-sm flex w-52 items-center gap-2">
@@ -202,13 +206,14 @@ export default function Maintenance() {
       </PageHeader>
 
       <div className="overflow-x-auto">
-        <div role="tablist" className="tabs tabs-border w-max min-w-full flex-nowrap border-b border-base-300">
+        <div role="tablist" aria-label="حالة الطلب" className="seg-tabs">
           {TABS.map((t) => (
             <button
               key={t.key}
+              type="button"
               role="tab"
               aria-selected={activeTab === t.key}
-              className={`tab whitespace-nowrap ${activeTab === t.key ? "tab-active font-semibold" : ""}`}
+              className="seg-tab"
               onClick={() => setParam("tab", t.key)}
             >
               {t.label}

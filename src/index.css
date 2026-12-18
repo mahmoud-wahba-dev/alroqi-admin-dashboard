@@ -93,10 +93,11 @@
      box      → cards / modals / dropdowns */
   --radius-selector: 1rem;
   --radius-field: 0.75rem;
-  --radius-box: 1.5rem;
+  --radius-box: 1rem;
 
-  /* Sidebar active-link highlight colour */
-  --menu-active-bg: #e1892f;
+  /* Sidebar active link: a solid navy pill. Orange stays for main actions. */
+  --nav-active-bg: #063441;
+  --nav-active-fg: #ffffff;
 
   /* Custom tokens — not daisyUI, consumed by gradient utilities below */
   --color-navbar: #1d1c2e; /* solid fallback colour for the top navbar */
@@ -145,9 +146,11 @@
 
   --radius-selector: 1rem;
   --radius-field: 0.75rem;
-  --radius-box: 1.5rem;
+  --radius-box: 1rem;
 
-  --menu-active-bg: #e1892f;
+  /* Navy would vanish on the navy surfaces, so the pill is teal here. */
+  --nav-active-bg: #357382;
+  --nav-active-fg: #ffffff;
 }
 
 /* ============================================================
@@ -193,8 +196,11 @@
     @apply flex items-center justify-center;
   }
 
-  /* Consistent vertical rhythm for every <section> on the page */
-  section {
+  /* Consistent vertical rhythm for every <section> on the page.
+     Cards (.panel, .surface, .todo-banner) set their own padding, so they are
+     left out. :where keeps the specificity of a plain `section`, so a py-*
+     utility still overrides it. */
+  section:where(:not(.panel, .surface, .todo-banner)) {
     @apply py-8 sm:py-14;
   }
 
@@ -214,24 +220,28 @@
     --muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
     --rule: color-mix(in oklab, var(--color-base-300) 75%, var(--color-base-100));
     background: var(--color-base-100);
-    border: 1px solid var(--color-base-300);
-    border-radius: 0.875rem;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-box);
+    box-shadow: var(--shadow-card);
     overflow: hidden;
   }
 
-  /* Same frame as the tables, for other boxed content */
+  /* The card every page is built from: tables, details, stats and charts */
   .panel {
+    --muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
+    --rule: color-mix(in oklab, var(--color-base-300) 75%, var(--color-base-100));
     background: var(--color-base-100);
-    border: 1px solid var(--color-base-300);
-    border-radius: 0.875rem;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-box);
+    box-shadow: var(--shadow-card);
     overflow: hidden;
   }
+  /* A card's heading: bold text on the card itself, a hairline below */
   .panel-title {
-    padding: 0.75rem 1.25rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    background: var(--color-base-200);
-    border-bottom: 1px solid var(--color-base-300);
+    padding: 0.875rem 1.25rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    border-bottom: 1px solid var(--rule);
   }
 
   .data-table {
@@ -247,8 +257,8 @@
     font-weight: 600;
     white-space: nowrap;
     color: var(--muted);
-    background: var(--color-base-200);
-    border-bottom: 1px solid var(--color-base-300);
+    background: color-mix(in oklab, var(--color-base-200) 70%, var(--color-base-100));
+    border-bottom: 1px solid var(--rule);
   }
   .data-table td {
     height: 3.5rem;
@@ -542,6 +552,249 @@
   .status-timeline__fill { transform: none !important; }
 }
 
+/* Request attachments — thumbnail grid, and a full-screen viewer that
+   slides between the photos and videos. See components/ui/Attachments.jsx. */
+.attachment-grid {
+  list-style: none;
+  margin: 0;
+  padding: 1rem 1.25rem 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+}
+.attachment-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--color-base-200);
+  cursor: pointer;
+}
+.attachment-thumb__media {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  transition: transform 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.attachment-thumb__play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 1;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: white;
+  background: rgb(0 0 0 / 0.55);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.75);
+  backdrop-filter: blur(4px);
+  padding-inline-start: 2px; /* optical centre of the triangle */
+}
+.attachment-thumb__expired {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: color-mix(in oklab, var(--color-base-content) 65%, var(--color-base-100));
+}
+
+.attachment-tile {
+  border: 1px solid var(--color-base-300);
+  transition: border-color 200ms ease-out, box-shadow 200ms ease-out;
+}
+.attachment-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.35), transparent 55%);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  pointer-events: none;
+}
+.attachment-tile:hover {
+  border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-base-300));
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.35);
+}
+.attachment-tile:hover::after { opacity: 1; }
+.attachment-tile:hover .attachment-thumb__media { transform: scale(1.05); }
+.attachment-tile:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.attachment-tile__badge {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-start: 0.5rem;
+  z-index: 1;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: white;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(4px);
+}
+
+/* The viewer: a native <dialog> covering the whole screen */
+:root:has(.lightbox[open]) { overflow: hidden; }
+.lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: white;
+  background: rgb(3 15 20 / 0.97);
+  backdrop-filter: blur(6px);
+}
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  animation: lightbox-in 200ms ease-out;
+}
+.lightbox::backdrop { background: transparent; }
+.lightbox__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+}
+.lightbox__counter {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.85);
+  font-variant-numeric: tabular-nums;
+}
+.lightbox__icon-btn {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: white;
+  background: rgb(255 255 255 / 0.08);
+  transition: background-color 150ms ease-out;
+}
+.lightbox__icon-btn:hover { background: rgb(255 255 255 / 0.18); }
+.lightbox__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4.75rem;
+  touch-action: pan-y;
+}
+.lightbox__media {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 0.5rem;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
+  user-select: none;
+  animation: lightbox-media-in 220ms ease-out;
+}
+.lightbox__expired {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem 2.5rem;
+  font-size: 0.9rem;
+  text-align: center;
+  color: rgb(255 255 255 / 0.8);
+  background: rgb(255 255 255 / 0.06);
+  border-radius: 1rem;
+  box-shadow: none;
+}
+.lightbox__nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  width: 3rem;
+  height: 3rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: white;
+  background: rgb(10 22 28 / 0.6);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  backdrop-filter: blur(6px);
+  transition: background-color 150ms ease-out, scale 150ms ease-out;
+}
+.lightbox__nav:hover { background: rgb(10 22 28 / 0.85); }
+.lightbox__nav:active { scale: 0.94; }
+.lightbox__nav--prev { inset-inline-start: 1rem; }
+.lightbox__nav--next { inset-inline-end: 1rem; }
+.lightbox__strip {
+  flex: none;
+  list-style: none;
+  margin: 0;
+  display: flex;
+  justify-content: safe center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 1rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+.lightbox__strip > li { flex: none; }
+.lightbox__strip-thumb {
+  width: 4rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.08);
+  opacity: 0.5;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: opacity 150ms ease-out, outline-color 150ms ease-out;
+}
+.lightbox__strip-thumb:hover { opacity: 0.85; }
+.lightbox__strip-thumb[aria-current="true"] { opacity: 1; outline-color: var(--color-primary); }
+.lightbox__strip-thumb .attachment-thumb__play { width: 1.5rem; height: 1.5rem; box-shadow: none; }
+.lightbox__strip-thumb .attachment-thumb__play svg { width: 0.75rem; height: 0.75rem; }
+.lightbox__strip-thumb .attachment-thumb__expired { color: rgb(255 255 255 / 0.6); }
+.lightbox__strip-thumb .attachment-thumb__expired-text { display: none; }
+.lightbox :is(.lightbox__icon-btn, .lightbox__nav, .lightbox__strip-thumb):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+@media (max-width: 640px) {
+  .lightbox__stage { padding: 0 0.75rem; }
+  .lightbox__nav { width: 2.5rem; height: 2.5rem; }
+  .lightbox__nav--prev { inset-inline-start: 0.5rem; }
+  .lightbox__nav--next { inset-inline-end: 0.5rem; }
+  .lightbox__strip-thumb { width: 3.25rem; }
+}
+
+@keyframes lightbox-in { from { opacity: 0; } }
+@keyframes lightbox-media-in { from { opacity: 0; scale: 0.97; } }
+@media (prefers-reduced-motion: reduce) {
+  .lightbox[open], .lightbox__media { animation: none; }
+  .attachment-thumb__media { transition: none; }
+  .attachment-tile:hover .attachment-thumb__media { transform: none; }
+}
+
 /* Text colours for the state chips: darker shades of each state colour,
    readable on the matching light tint. */
 :root {
@@ -550,6 +803,19 @@
   --ink-danger: #9c2a17;
   --ink-info: #245b69;
   --ink-navy: #063441;
+
+  /* Cards: a hairline that sits closer to the page than base-300, and one
+     shadow so soft it only separates the card from the grey page. */
+  --card-border: color-mix(in oklab, var(--color-base-300) 70%, var(--color-base-100));
+  --shadow-card: 0 1px 2px rgb(6 52 65 / 0.04), 0 4px 12px -6px rgb(6 52 65 / 0.08);
+
+  /* Chart series. The brand navy is too dark and grey to tell apart as a
+     series, so these are lifted steps of the brand hues, checked for colour
+     blindness and 3:1 contrast on white (dataviz validate_palette). */
+  --chart-1: #0e6a9b;
+  --chart-2: #cc7200;
+  --chart-muted: color-mix(in oklab, var(--color-base-content) 30%, var(--color-base-100));
+  --chart-grid: color-mix(in oklab, var(--color-base-300) 80%, var(--color-base-100));
 }
 [data-theme="dark"] {
   --ink-success: #8fd9c1;
@@ -557,15 +823,18 @@
   --ink-danger: #f5a394;
   --ink-info: #9fd0dc;
   --ink-navy: #c5d8de;
+
+  --card-border: var(--color-base-300);
+  --shadow-card: none;
+
+  /* Own steps for the navy surface, checked against #04252f */
+  --chart-1: #4494c8;
+  --chart-2: #db8833;
+  --chart-muted: color-mix(in oklab, var(--color-base-content) 38%, var(--color-base-100));
 }
 
 @layer base {
   ::selection { background: color-mix(in oklab, var(--color-primary) 30%, transparent); }
-}
-
-/* Unlayered so it wins over daisyUI, which fades inactive tabs too far to read. */
-.tabs .tab:not(.tab-active, [aria-selected="true"]) {
-  color: color-mix(in oklab, var(--color-base-content) 72%, var(--color-base-100));
 }
 
 /* Form labels at a readable strength */
@@ -580,53 +849,84 @@
    Unlayered so it wins over daisyUI's .menu styles.
    ============================================================ */
 .sidebar-nav {
-  gap: 0.5rem;
-  padding-block: 1rem;
+  /* daisyUI's .menu sets its own active colours (neutral); use the theme's */
+  --menu-active-bg: var(--nav-active-bg);
+  --menu-active-fg: var(--nav-active-fg);
+  gap: 0.25rem;
+  padding: 0.75rem;
 }
-.sidebar-nav li > a,
-.sidebar-nav li > details > summary {
-  padding-block: 0.75rem;
-}
-
-/* Group headers: stronger brand navy */
-.sidebar-nav .sidebar-nav-group-label {
-  color: var(--color-secondary);
+.sidebar-nav li > a {
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+  border-radius: 0.75rem;
   font-weight: 600;
+  color: color-mix(in oklab, var(--color-base-content) 82%, var(--color-base-100));
 }
-.sidebar-nav .sidebar-nav-group-label:after {
-  box-shadow: inset 2px 2px var(--color-secondary);
-  opacity: 0.55;
+.sidebar-nav li > a:not(.menu-active):hover {
+  color: var(--color-base-content);
+  background: var(--color-base-200);
+}
+.sidebar-nav li > a.menu-active {
+  color: var(--nav-active-fg);
+  box-shadow: 0 6px 14px -8px color-mix(in oklab, var(--nav-active-bg) 70%, transparent);
+}
+.sidebar-nav li > a svg {
+  opacity: 0.8;
+}
+.sidebar-nav li > a.menu-active svg {
+  opacity: 1;
 }
 
-/* Nested links: softer related teal */
-.sidebar-nav .sidebar-nav-child:not(.menu-active) {
-  color: color-mix(in oklab, var(--color-accent) 85%, var(--color-base-content));
-}
-.sidebar-nav .sidebar-nav-group :where(ul)::before {
-  background-color: var(--color-accent);
-  opacity: 0.35;
+/* Group headings: small and quiet, so the links lead */
+.sidebar-nav .sidebar-heading {
+  padding: 1rem 0.75rem 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--color-base-content) 58%, var(--color-base-100));
 }
 
-/* Collapsed rail: hide group headers, flatten children so icons align */
-.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group > details > summary {
-  display: none;
+/* Count next to a link: a soft tinted pill; solid on the active link */
+.sidebar-badge {
+  margin-inline-start: auto;
+  min-width: 1.5rem;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-warning);
+  background: color-mix(in oklab, var(--color-warning) 16%, var(--color-base-100));
 }
-.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group :where(ul) {
-  margin-inline-start: 0;
-  padding-inline-start: 0;
+.menu-active .sidebar-badge {
+  color: var(--nav-active-bg);
+  background: var(--nav-active-fg);
 }
-.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group :where(ul)::before {
-  content: none;
-  display: none;
+
+/* Collapsed rail: headings become a short rule, badges become a dot */
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-heading {
+  height: 1px;
+  margin: 0.5rem 0.5rem;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+  background: var(--color-base-300);
 }
-.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-child:not(.menu-active) {
-  color: inherit;
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav li > a {
+  position: relative;
 }
-/* <details> clips its content by default, which hid the tooltips of the
-   grouped links. Let them spill out over the page in the collapsed rail. */
-.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group > details,
-.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav .sidebar-nav-group > details::details-content {
-  overflow: visible;
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-badge {
+  position: absolute;
+  top: 0.3125rem;
+  inset-inline-end: 0.3125rem;
+  min-width: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  font-size: 0;
+  background: var(--color-warning);
+  box-shadow: 0 0 0 2px var(--color-base-100);
 }
 
 /* Expanded: scroll when needed, never sideways, with a thin scrollbar */
@@ -636,11 +936,20 @@
   scrollbar-color: color-mix(in oklab, var(--color-base-content) 25%, transparent) transparent;
 }
 
+/* The narrow rail needs less side padding for the icons to sit centred */
+.drawer-toggle:not(:checked) ~ .drawer-side .sidebar-nav {
+  padding-inline: 0.5rem;
+}
+
+@media (max-height: 800px) {
+  .sidebar-nav .sidebar-heading { padding-block: 0.625rem 0.25rem; }
+}
+
 @media (max-height: 700px) {
   .sidebar-brand { padding-block: 0.75rem; }
   .sidebar-nav { gap: 0.125rem; padding-block: 0.5rem; }
-  .sidebar-nav li > a,
-  .sidebar-nav li > details > summary { padding-block: 0.4375rem; }
+  .sidebar-nav li > a { padding-block: 0.4375rem; }
+  .sidebar-nav .sidebar-heading { padding-block: 0.375rem 0.125rem; }
 }
 
 /* Still too short: the narrow sidebar scrolls without a visible scrollbar,
@@ -654,3 +963,249 @@
   }
 }
 
+
+/* ============================================================
+   SECTION 10 — Cards, stats, tabs and charts
+   The pieces the home page and the page headers are built from.
+   ============================================================ */
+@layer components {
+  /* A card that lets dropdowns spill out (unlike .panel, which clips) */
+  .surface {
+    --muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
+    --rule: color-mix(in oklab, var(--color-base-300) 75%, var(--color-base-100));
+    background: var(--color-base-100);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-box);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Tinted square behind an icon. The tone tints the square; the icon
+     takes the darker ink of the same tone, so it stays readable. */
+  .icon-chip {
+    --tone: var(--color-accent);
+    --tone-ink: var(--ink-info);
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+    color: var(--tone-ink);
+    background: color-mix(in oklab, var(--tone) 14%, var(--color-base-100));
+  }
+  .icon-chip[data-size="sm"] { width: 2rem; height: 2rem; border-radius: 0.625rem; }
+  .icon-chip[data-tone="primary"],
+  .icon-chip[data-tone="warning"] { --tone: var(--color-warning); --tone-ink: var(--ink-warning); }
+  .icon-chip[data-tone="success"] { --tone: var(--color-success); --tone-ink: var(--ink-success); }
+  .icon-chip[data-tone="danger"] { --tone: var(--color-error); --tone-ink: var(--ink-danger); }
+  .icon-chip[data-tone="navy"] { --tone: var(--color-secondary); --tone-ink: var(--ink-navy); }
+
+  /* KPI card: title and icon, the number, then a caption under a hairline.
+     In a .stat-grid each card's three rows are shared with its neighbours
+     (subgrid), so the numbers and hairlines line up even when a title or a
+     caption wraps in one card only. */
+  .stat-card {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    row-gap: 0.875rem;
+    padding: 1.125rem 1.25rem 1rem;
+    color: inherit;
+  }
+  .stat-grid > .stat-card {
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+  }
+  .stat-card__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .stat-card__title {
+    padding-top: 0.125rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .stat-card__value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.375rem;
+    min-height: 2.25rem;
+  }
+  .stat-card__number {
+    font-size: 1.875rem;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+  .stat-card__unit {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .stat-card__caption {
+    align-self: end;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  /* Four cards on a narrow row (Home's grid turns to 4 columns at 46rem):
+     tighten them so the titles keep to one line. */
+  @container (46rem <= width < 60rem) {
+    .stat-grid > .stat-card { padding-inline: 1rem; }
+    .stat-grid .stat-card__head { gap: 0.5rem; }
+    .stat-grid .stat-card__title { font-size: 0.8125rem; }
+    .stat-grid .stat-card .icon-chip { width: 2.25rem; height: 2.25rem; }
+  }
+  a.stat-card { transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
+  a.stat-card:hover { border-color: color-mix(in oklab, var(--color-accent) 40%, var(--color-base-300)); }
+  a.stat-card:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+  /* Segmented tabs: a tinted track, the chosen tab a solid pill */
+  .seg-tabs {
+    display: flex;
+    width: max-content;
+    max-width: 100%;
+    gap: 0.25rem;
+    padding: 0.3125rem;
+    border: 1px solid var(--card-border);
+    border-radius: 0.875rem;
+    background: color-mix(in oklab, var(--color-base-300) 45%, var(--color-base-100));
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .seg-tabs[data-size="sm"] { padding: 0.1875rem; border-radius: 0.75rem; }
+  .seg-tab {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.4375rem 0.875rem;
+    border-radius: 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: color-mix(in oklab, var(--color-base-content) 74%, var(--color-base-100));
+    transition: background-color 150ms ease-out, color 150ms ease-out;
+  }
+  .seg-tabs[data-size="sm"] .seg-tab { padding: 0.25rem 0.625rem; font-size: 0.8125rem; }
+  .seg-tab:hover:not([aria-selected="true"], [aria-pressed="true"]) {
+    color: var(--color-base-content);
+    background: color-mix(in oklab, var(--color-base-100) 70%, transparent);
+  }
+  .seg-tab[aria-selected="true"],
+  .seg-tab[aria-pressed="true"] {
+    color: var(--nav-active-fg);
+    background: var(--nav-active-bg);
+    box-shadow: 0 4px 10px -6px color-mix(in oklab, var(--nav-active-bg) 80%, transparent);
+  }
+  .seg-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+  /* The home page's to-do band: one solid navy card, no gradient */
+  .todo-banner {
+    border-radius: var(--radius-box);
+    padding: 1.25rem;
+    color: #ffffff;
+    background: var(--color-secondary);
+  }
+  [data-theme="dark"] .todo-banner { background: var(--color-base-300); }
+  .todo-banner__lede { font-size: 0.8125rem; color: rgb(255 255 255 / 0.78); }
+  .todo-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.6875rem 0.875rem;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    background: rgb(255 255 255 / 0.07);
+    transition: background-color 150ms ease-out, border-color 150ms ease-out;
+  }
+  .todo-chip:hover { background: rgb(255 255 255 / 0.14); border-color: rgb(255 255 255 / 0.24); }
+  .todo-chip:focus-visible { outline: 2px solid var(--color-amber-light); outline-offset: 2px; }
+  .todo-chip__count {
+    min-width: 1.75rem;
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .todo-chip__label { min-width: 0; font-size: 0.8125rem; font-weight: 600; line-height: 1.35; }
+  .todo-chip__hint { display: block; font-size: 0.75rem; font-weight: 500; color: rgb(255 255 255 / 0.72); }
+  .todo-chip[data-urgent] .todo-chip__count { color: var(--color-amber-light); }
+  .todo-chip[data-empty] .todo-chip__count { color: rgb(255 255 255 / 0.55); }
+
+  /* Chart chrome. Text wears text colours; only the marks wear the series colour. */
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+  .chart-legend__item { display: inline-flex; align-items: center; gap: 0.4375rem; }
+  .chart-key {
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 2px;
+    background: var(--key);
+  }
+  .chart-key[data-shape="line"] { width: 0.875rem; height: 2px; }
+
+  .chart-frame { position: relative; }
+  .chart-frame:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 0.5rem; }
+  .chart-svg { display: block; overflow: visible; }
+  .chart-svg text {
+    font-family: inherit;
+    font-size: 11px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .chart-svg .chart-grid { stroke: var(--chart-grid); stroke-width: 1; shape-rendering: crispEdges; }
+  .chart-svg .chart-baseline { stroke: color-mix(in oklab, var(--color-base-content) 28%, var(--color-base-100)); stroke-width: 1; shape-rendering: crispEdges; }
+  .chart-svg .chart-crosshair { stroke: color-mix(in oklab, var(--color-base-content) 35%, var(--color-base-100)); stroke-width: 1; }
+  .chart-svg .chart-end-label { font-size: 12px; font-weight: 700; fill: var(--color-base-content); }
+  /* Lines draw in from the oldest point; columns rise from the baseline */
+  .chart-svg .chart-line {
+    --len: 1;
+    stroke-dasharray: 1;
+    animation: chart-draw 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .chart-svg .chart-col {
+    transform-box: view-box;
+    animation: col-grow 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .chart-tooltip {
+    position: absolute;
+    top: 0;
+    z-index: 2;
+    min-width: 8.5rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--color-base-300);
+    background: var(--color-base-100);
+    box-shadow: 0 10px 28px -12px rgb(0 0 0 / 0.35);
+    font-size: 0.75rem;
+    pointer-events: none;
+  }
+  .chart-tooltip__title { margin-bottom: 0.25rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .chart-tooltip__row { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; color: var(--muted); }
+  .chart-tooltip__row strong {
+    min-width: 2.5rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-base-content);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes chart-draw { from { stroke-dashoffset: var(--len); } }
+@keyframes col-grow { from { scale: 1 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .chart-svg * { animation: none !important; }
+}

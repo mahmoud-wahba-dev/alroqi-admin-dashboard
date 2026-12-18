@@ -1,10 +1,10 @@
 // Toggle newest / oldest on list tables. Server may ignore ordering=; pages also sort client-side.
 export default function SortByUpdated({ value = "desc", onChange }) {
   return (
-    <div role="group" aria-label="ترتيب حسب آخر تحديث" className="join">
+    <div role="group" aria-label="ترتيب حسب آخر تحديث" className="seg-tabs" data-size="sm">
       <button
         type="button"
-        className={`btn btn-sm join-item ${value === "desc" ? "btn-secondary" : "btn-ghost border-base-300"}`}
+        className="seg-tab"
         aria-pressed={value === "desc"}
         onClick={() => onChange("desc")}
       >
@@ -12,7 +12,7 @@ export default function SortByUpdated({ value = "desc", onChange }) {
       </button>
       <button
         type="button"
-        className={`btn btn-sm join-item ${value === "asc" ? "btn-secondary" : "btn-ghost border-base-300"}`}
+        className="seg-tab"
         aria-pressed={value === "asc"}
         onClick={() => onChange("asc")}
       >

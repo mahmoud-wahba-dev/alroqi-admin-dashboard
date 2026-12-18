@@ -282,6 +282,22 @@ async function checkCrud(token, { name, collection, createBody, patchBody, readO
   }
 }
 
+/** The home page's stats: every section the page and the sidebar badges read. */
+async function checkDashboard(token) {
+  const path = '/api/admin/dashboard/';
+  const data = await checkRecord(token, path);
+  if (!data) return;
+  const sections = ['generated_at', 'todo', 'requests', 'money', 'units', 'customers', 'technicians'];
+  const missing = sections.filter((key) => !(key in data));
+  report(missing.length ? 'FAIL' : 'PASS', `${path} sections`, missing.length ? `missing: ${missing.join(', ')}` : '');
+  const todo = ['to_review', 'to_quote', 'to_schedule', 'needs_technician', 'claims_to_verify', 'urgent_open'];
+  const noCount = todo.filter((key) => typeof data.todo?.[key] !== 'number');
+  report(noCount.length ? 'FAIL' : 'PASS', `${path} todo counts`, noCount.length ? `not numbers: ${noCount.join(', ')}` : '');
+  const monthly = data.requests?.monthly?.length;
+  const daily = data.requests?.daily?.length;
+  report(monthly === 6 && daily === 7 ? 'PASS' : 'FAIL', `${path} series`, `monthly ${monthly ?? 'missing'}, daily ${daily ?? 'missing'}`);
+}
+
 async function main() {
   const mode = CRUD ? 'CRUD enabled' : TECH_CRUD ? 'read-only + technician CRUD' : 'read-only';
   console.log(`Checking ${BASE} (${mode})\n`);
@@ -295,6 +311,9 @@ async function main() {
     return;
   }
   if (!me.is_staff) report('WARN', 'account', 'not staff: admin endpoints will be refused');
+
+  console.log('\nDashboard');
+  await checkDashboard(token);
 
   console.log('\nUsers');
   const users = '/api/auth/admin/users/';
