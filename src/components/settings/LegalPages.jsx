@@ -32,7 +32,9 @@ function toForm(page) {
 /** The page's HTML as plain text, for the card excerpt. Nothing is rendered. */
 function plainText(html) {
   if (!html) return "";
-  return new DOMParser().parseFromString(html, "text/html").body.textContent?.trim() ?? "";
+  const spaced = html.replace(/<[^>]*>/g, " ");
+  const decoded = new DOMParser().parseFromString(spaced, "text/html").body.textContent ?? "";
+  return decoded.replace(/\s+/g, " ").trim();
 }
 
 // Renders the staff's HTML in a sandboxed frame: no scripts, no access to the
@@ -287,7 +289,7 @@ export default function LegalPages() {
                 </div>
                 <fieldset className="fieldset">
                   <label className="label" htmlFor="legal-content_ar">المحتوى (عربي، HTML)</label>
-                  <textarea className="textarea textarea-bordered w-full font-mono text-xs" rows={8} dir="auto" {...fieldProps("content_ar")} />
+                  <textarea className="textarea textarea-bordered w-full font-mono text-xs" rows={8} dir="ltr" {...fieldProps("content_ar")} />
                   <FieldError id="legal-content_ar-error" message={errors.content_ar} />
                 </fieldset>
                 <fieldset className="fieldset">

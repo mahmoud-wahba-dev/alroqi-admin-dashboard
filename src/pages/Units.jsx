@@ -305,6 +305,11 @@ export default function Units() {
                 <select className="select select-bordered w-full" value={form.status} onChange={set("status")}>
                   {UNIT_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
+                <p className="text-xs text-base-content/70">
+                  تظهر الوحدة للعملاء في التطبيق لربطها بحساباتهم فقط إذا كانت حالتها «مباعة» وليس لها مالك.
+                  <br />
+                  <bdi dir="ltr">Customers can only find and claim this unit in the app when its status is "Sold" and it has no owner.</bdi>
+                </p>
               </fieldset>
               <fieldset className="fieldset">
                 <label className="label">المساحة (م²)</label>
