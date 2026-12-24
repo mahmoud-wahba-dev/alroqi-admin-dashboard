@@ -3,11 +3,8 @@ import { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 // Gregorian dates with the same digits as the rest of the dashboard.
 const LOCALE = "ar-SA-u-ca-gregory-nu-latn";
 
-const dateFormat = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
 const numberFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-
-export const formatDate = (value) => (value ? dateFormat.format(new Date(value)) : "—");
 
 export const formatNumber = (value) =>
   value === null || value === undefined || value === "" ? "—" : numberFormat.format(Number(value));

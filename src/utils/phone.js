@@ -20,8 +20,3 @@ export function toLocalPhone(input = "") {
 
 /** The number in the format the API uses: +9665XXXXXXXX */
 export const toFullPhone = (local) => `${COUNTRY_CODE}${local}`;
-
-/** "+966501234567" → "+966 50 123 4567". Other formats are shown unchanged. */
-export function formatPhone(phone) {
-  return phone.replace(/^\+966(\d{2})(\d{3})(\d{4})$/, "+966 $1 $2 $3");
-}

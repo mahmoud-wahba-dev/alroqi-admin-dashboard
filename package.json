@@ -19,6 +19,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "daisyui": "^5.8.1",
     "gsap": "^3.15.1",
+    "jodit-react": "^5.11.7",
     "lucide-react": "^1.77.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

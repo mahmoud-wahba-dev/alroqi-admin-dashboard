@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toastError } from "../../utils/toastError.js";
@@ -7,6 +7,8 @@ import { WRITABLE, pickWritable } from "../../utils/writableFields.js";
 import {
   getLegalPages, getLegalPage, createLegalPage, updateLegalPage, deleteLegalPage,
 } from "../../services/appService.js";
+
+const RichTextEditor = lazy(() => import("../ui/RichTextEditor.jsx"));
 
 // The app has one page of each type and asks for it by type.
 const PAGE_TYPES = [
@@ -57,6 +59,22 @@ function HtmlPreview({ html, lang, title }) {
 function FieldError({ id, message }) {
   if (!message) return null;
   return <p id={id} className="mt-1 text-xs text-(--ink-danger)">{message}</p>;
+}
+
+/** The editor mounts once the page's text is in, so it always starts with the right content. */
+function ContentField({ id, label, dir, lang, value, onChange, error, loading }) {
+  const skeleton = <div className="skeleton h-60 w-full" role="status" aria-label="جارٍ تحميل المحرر" />;
+  return (
+    <fieldset className="fieldset" aria-describedby={error ? `${id}-error` : undefined}>
+      <span className="label">{label}</span>
+      {loading ? skeleton : (
+        <Suspense fallback={skeleton}>
+          <RichTextEditor label={label} dir={dir} lang={lang} value={value} onChange={onChange} />
+        </Suspense>
+      )}
+      <FieldError id={`${id}-error`} message={error} />
+    </fieldset>
+  );
 }
 
 export default function LegalPages() {
@@ -118,6 +136,10 @@ export default function LegalPages() {
 
   function set(key) {
     return (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  }
+
+  function setContent(key) {
+    return (html) => setForm((f) => ({ ...f, [key]: html }));
   }
 
   function showErrors(err) {
@@ -287,18 +309,30 @@ export default function LegalPages() {
                     <FieldError id="legal-title-error" message={errors.title} />
                   </fieldset>
                 </div>
-                <fieldset className="fieldset">
-                  <label className="label" htmlFor="legal-content_ar">المحتوى (عربي، HTML)</label>
-                  <textarea className="textarea textarea-bordered w-full font-mono text-xs" rows={8} dir="ltr" {...fieldProps("content_ar")} />
-                  <FieldError id="legal-content_ar-error" message={errors.content_ar} />
-                </fieldset>
-                <fieldset className="fieldset">
-                  <label className="label" htmlFor="legal-content">المحتوى (إنجليزي، HTML)</label>
-                  <textarea className="textarea textarea-bordered w-full font-mono text-xs" rows={8} dir="ltr" {...fieldProps("content")} />
-                  <FieldError id="legal-content-error" message={errors.content} />
-                </fieldset>
+                <ContentField
+                  key={`content_ar-${editingType}`}
+                  id="legal-content_ar"
+                  label="المحتوى (عربي)"
+                  dir="rtl"
+                  lang="ar"
+                  value={form.content_ar}
+                  onChange={setContent("content_ar")}
+                  error={errors.content_ar}
+                  loading={!editingType || formLoading}
+                />
+                <ContentField
+                  key={`content-${editingType}`}
+                  id="legal-content"
+                  label="المحتوى (إنجليزي)"
+                  dir="ltr"
+                  lang="en"
+                  value={form.content}
+                  onChange={setContent("content")}
+                  error={errors.content}
+                  loading={!editingType || formLoading}
+                />
                 <p className="text-xs text-base-content/70">
-                  اكتب المحتوى بوسوم HTML، مثل <bdi dir="ltr">&lt;p&gt;</bdi> للفقرة و<bdi dir="ltr">&lt;h2&gt;</bdi> للعنوان. استخدم «معاينة» قبل الحفظ.
+                  استخدم شريط الأدوات للتنسيق (عناوين، قوائم، روابط). اضغط «معاينة» للاطلاع على الشكل النهائي قبل الحفظ.
                 </p>
               </>
             )}

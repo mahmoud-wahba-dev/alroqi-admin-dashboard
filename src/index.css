@@ -1209,3 +1209,10 @@
 @media (prefers-reduced-motion: reduce) {
   .chart-svg * { animation: none !important; }
 }
+
+/* Rich text editor (components/ui/RichTextEditor): undo Tailwind's reset so
+   headings, lists and links look as they do in the preview and the app. */
+.jodit-wysiwyg { font-size: 0.875rem; }
+.jodit-wysiwyg :where(h1, h2, h3, h4, p, ul, ol, li, blockquote, a) {
+  all: revert;
+}
