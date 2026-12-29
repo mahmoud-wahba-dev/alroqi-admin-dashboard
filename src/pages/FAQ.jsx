@@ -16,6 +16,8 @@ import {
   deleteFaqQuestion as deleteQuestion,
 } from "../services/faqService.js";
 import { loadLocalized } from "../utils/localized.js";
+import CategoryDetails from "../components/details/CategoryDetails.jsx";
+import QuestionDetails from "../components/details/QuestionDetails.jsx";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
@@ -24,6 +26,7 @@ import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { rowClick } from "../utils/rowClick.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_CAT = { slug: "", name_ar: "", name_en: "", sort_order: 0, is_active: true };
@@ -48,10 +51,12 @@ export default function FAQ() {
   const [tab, setTab] = useState("questions"); // "questions" | "categories"
 
   const [catForm, setCatForm] = useState(EMPTY_CAT);
+  const [viewingCat, setViewingCat] = useState(null);
   const [editingCat, setEditingCat] = useState(null);
   const [deletingCat, setDeletingCat] = useState(null);
 
   const [qForm, setQForm] = useState(EMPTY_Q);
+  const [viewingQ, setViewingQ] = useState(null);
   const [editingQ, setEditingQ] = useState(null);
   const [deletingQ, setDeletingQ] = useState(null);
 
@@ -270,7 +275,7 @@ export default function FAQ() {
               </thead>
               <tbody>
                 {questions.map((q, index) => (
-                  <tr key={q.id}>
+                  <tr key={q.id} {...rowClick(() => setViewingQ(q))}>
                     <td className="cell-index">{rowNumber(index, page)}</td>
                     <td className="min-w-72 !py-3">
                       <span className="cell-title">{q.question_ar || q.question || q.question_en}</span>
@@ -282,7 +287,7 @@ export default function FAQ() {
                     <td><Status tone={q.is_active ? "success" : undefined}>{q.is_active ? "نشط" : "مخفي"}</Status></td>
                     <td className="cell-muted cell-nowrap">{formatDateTime(q.updated_at)}</td>
                     <td className="cell-actions">
-                      <RowActions name={q.question_ar || q.question_en} disabled={opening} onEdit={() => openEditQ(q)}
+                      <RowActions name={q.question_ar || q.question_en} disabled={opening} onView={() => setViewingQ(q)} onEdit={() => openEditQ(q)}
                         onDelete={() => { setDeletingQ(q); qDeleteRef.current?.showModal(); }} />
                     </td>
                   </tr>
@@ -303,7 +308,7 @@ export default function FAQ() {
           </thead>
           <tbody>
             {categories.map((c, index) => (
-              <tr key={c.id}>
+              <tr key={c.id} {...rowClick(() => setViewingCat(c))}>
                 <td className="cell-index">{rowNumber(index, catPage)}</td>
                 <td>
                   <span className="cell-title">{c.name_ar || c.name || c.name_en}</span>
@@ -314,7 +319,7 @@ export default function FAQ() {
                 <td><Status tone={c.is_active ? "success" : undefined}>{c.is_active ? "مفعّلة" : "مخفية"}</Status></td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(c.updated_at)}</td>
                 <td className="cell-actions">
-                  <RowActions name={c.name_ar || c.name_en} disabled={opening} onEdit={() => openEditCat(c)}
+                  <RowActions name={c.name_ar || c.name_en} disabled={opening} onView={() => setViewingCat(c)} onEdit={() => openEditCat(c)}
                     onDelete={() => { setDeletingCat(c); catDeleteRef.current?.showModal(); }} />
                 </td>
               </tr>
@@ -433,6 +438,9 @@ export default function FAQ() {
         </div>
         <form method="dialog" className="modal-backdrop"><button>close</button></form>
       </dialog>
+
+      <QuestionDetails record={viewingQ} categoryName={categoryName} onClose={() => setViewingQ(null)} />
+      <CategoryDetails kind="faq" record={viewingCat} onClose={() => setViewingCat(null)} />
     </div>
   );
 }

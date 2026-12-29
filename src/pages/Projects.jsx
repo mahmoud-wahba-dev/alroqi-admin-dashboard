@@ -10,6 +10,7 @@ import {
   deleteProject,
 } from "../services/propertiesService.js";
 import { loadLocalized } from "../utils/localized.js";
+import ProjectDetails from "../components/details/ProjectDetails.jsx";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
@@ -18,6 +19,7 @@ import RowActions from "../components/ui/RowActions.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { formatDateTime, rowNumber } from "../utils/format.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { rowClick } from "../utils/rowClick.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_FORM = {
@@ -35,6 +37,7 @@ export default function Projects() {
   const [sortDir, setSortDir] = useState("desc");
   const [opening, setOpening] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(null);
@@ -144,7 +147,7 @@ export default function Projects() {
           </thead>
           <tbody>
             {projects.map((p, index) => (
-              <tr key={p.id}>
+              <tr key={p.id} {...rowClick(() => setViewing(p))}>
                 <td className="cell-index">{rowNumber(index, page)}</td>
                 <td>
                   <span className="cell-title">{p.name_ar || p.name || p.name_en}</span>
@@ -167,7 +170,7 @@ export default function Projects() {
                 <td><Status tone={p.is_active ? "success" : undefined}>{p.is_active ? "نشط" : "غير نشط"}</Status></td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(p.updated_at)}</td>
                 <td className="cell-actions">
-                  <RowActions name={p.name_ar || p.name_en} disabled={opening} onEdit={() => openEdit(p)}
+                  <RowActions name={p.name_ar || p.name_en} disabled={opening} onView={() => setViewing(p)} onEdit={() => openEdit(p)}
                     onDelete={() => { setDeleting(p); deleteModalRef.current?.showModal(); }} />
                 </td>
               </tr>
@@ -260,6 +263,8 @@ export default function Projects() {
         </div>
         <form method="dialog" className="modal-backdrop"><button>close</button></form>
       </dialog>
+
+      <ProjectDetails record={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }

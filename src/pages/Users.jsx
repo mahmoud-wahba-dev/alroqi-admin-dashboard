@@ -4,6 +4,7 @@ import { KeyRound, Plus, Search, TriangleAlert, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
 import { getUsers, createUser, updateUser, deleteUser } from "../services/usersService.js";
+import UserDetails from "../components/details/UserDetails.jsx";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
@@ -13,6 +14,7 @@ import OwnershipActions from "../components/ui/OwnershipActions.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { formatDateTime, rowNumber } from "../utils/format.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { rowClick } from "../utils/rowClick.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 import { useCurrentUser } from "../utils/useCurrentUser.js";
 import { toFullPhone } from "../utils/phone.js";
@@ -48,6 +50,7 @@ export default function Users() {
   const [activeTab, setActiveTab] = useState(() => tabIndexFromParams(searchParams));
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ name: "", phone: "", is_staff: false, is_active: true });
   const [createForm, setCreateForm] = useState({ name: "", phone: "", is_staff: false });
@@ -217,7 +220,7 @@ export default function Users() {
           </thead>
           <tbody>
             {users.map((u, index) => (
-              <tr key={u.id}>
+              <tr key={u.id} {...rowClick(() => setViewing(u))}>
                 <td className="cell-index">{rowNumber(index, page)}</td>
                 <td>
                   <div className="flex items-center gap-3">
@@ -259,6 +262,7 @@ export default function Users() {
                     )}
                     <RowActions
                       name={u.name || u.phone}
+                      onView={() => setViewing(u)}
                       onEdit={() => openEdit(u)}
                       onDelete={canDelete(u) ? () => openDelete(u) : undefined}
                     />
@@ -401,6 +405,7 @@ export default function Users() {
         <form method="dialog" className="modal-backdrop"><button>close</button></form>
       </dialog>
 
+      <UserDetails record={viewing} onClose={() => setViewing(null)} />
       <SetupLinkDialog key={linkUser?.id ?? "none"} user={linkUser} onClose={() => setLinkUser(null)} />
     </div>
   );

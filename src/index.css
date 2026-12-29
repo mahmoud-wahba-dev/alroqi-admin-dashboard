@@ -274,6 +274,7 @@
   .data-table tbody tr:is(:hover, :focus-within) {
     background: color-mix(in oklab, var(--color-base-200) 65%, var(--color-base-100));
   }
+  .data-table .row-clickable { cursor: pointer; }
 
   /* Row number column */
   .data-table .cell-index {
@@ -356,6 +357,7 @@
     background: color-mix(in oklab, var(--action) 8%, var(--color-base-100));
     border-color: color-mix(in oklab, var(--action) 22%, var(--color-base-100));
   }
+  .row-action[data-kind="view"] { --action: var(--ink-navy); }
   .row-action[data-kind="edit"] { --action: var(--ink-info); }
   .row-action[data-kind="delete"] { --action: var(--color-error); }
   .row-action[data-kind="verify"] { --action: var(--color-success); }

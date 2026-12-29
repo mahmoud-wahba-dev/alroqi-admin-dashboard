@@ -11,6 +11,9 @@ export const REQUEST_STATUS = {
   cancelled: { label: "ملغى" },
 };
 
+// The visit time the customer prefers: name and hours.
+export const SLOT_LABEL = { morning: ["صباحي", "9–1"], evening: ["مسائي", "4–8"] };
+
 // The customer's answer to one quote in `request.quotes`.
 export const QUOTE_ANSWER = {
   pending: { label: "بانتظار رد العميل", tone: "warning" },

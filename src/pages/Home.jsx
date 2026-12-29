@@ -2,20 +2,23 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Wrench, CircleCheck, Banknote, Users, RefreshCw, ArrowLeft,
-  BadgePercent, Receipt, MessageCircleReply, Timer,
+  BadgePercent, ChevronLeft, Receipt, MessageCircleReply, Timer,
 } from "lucide-react";
 import { getAdminRequests } from "../services/maintenanceService.js";
 import { useDashboardStats } from "../utils/dashboardStatsCache.js";
 import { toastError } from "../utils/toastError.js";
+import RequestDetails from "../components/details/RequestDetails.jsx";
 import StatCard from "../components/ui/StatCard.jsx";
 import ChartCard, { LegendItem } from "../components/ui/ChartCard.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
+import RowActions from "../components/ui/RowActions.jsx";
 import Status from "../components/ui/Status.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import TimeChart from "../components/charts/TimeChart.jsx";
 import { monthAxisLabel, monthFullLabel, dayAxisLabel, dayShortLabel, dayFullLabel } from "../components/charts/chartUtils.js";
 import { formatDateTime, formatNumber, rowNumber } from "../utils/format.js";
 import { REQUEST_STATUS } from "../utils/requestStatus.js";
+import { rowClick } from "../utils/rowClick.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
 
 const CHART_1 = "var(--chart-1)";
@@ -131,6 +134,7 @@ function StatsError({ error, onRetry }) {
 
 function RecentRequests() {
   const [recent, setRecent] = useState([]);
+  const [viewing, setViewing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sortDir, setSortDir] = useState("desc");
 
@@ -162,24 +166,34 @@ function RecentRequests() {
       <TablePanel loading={loading} empty={recent.length === 0} emptyTitle="لا توجد طلبات حتى الآن" emptyIcon={Wrench}>
         <table className="data-table">
           <thead>
-            <tr><th className="cell-index">#</th><th>الطلب</th><th>الوحدة</th><th>الحالة</th><th>آخر تحديث</th></tr>
+            <tr><th className="cell-index">#</th><th>الطلب</th><th>الوحدة</th><th>الحالة</th><th>آخر تحديث</th><th><span className="sr-only">إجراءات</span></th></tr>
           </thead>
           <tbody>
             {recent.map((r, index) => (
-              <tr key={r.id}>
+              <tr key={r.id} {...rowClick(() => setViewing(r))}>
                 <td className="cell-index">{rowNumber(index)}</td>
                 <td className="max-w-80">
-                  <Link to={`/maintenance/${r.id}`} className="cell-title truncate"><bdi>{r.title}</bdi></Link>
+                  <span className="cell-title truncate"><bdi>{r.title}</bdi></span>
                   <span className="cell-sub"><bdi dir="ltr">{r.reference}</bdi></span>
                 </td>
                 <td className="cell-nowrap">{r.unit_label || "—"}</td>
                 <td><Status tone={REQUEST_STATUS[r.status]?.tone}>{REQUEST_STATUS[r.status]?.label || r.status}</Status></td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(r.updated_at || r.created_at)}</td>
+                <td className="cell-actions">
+                  <div className="flex justify-end gap-1">
+                    <RowActions name={`الطلب ${r.reference}`} onView={() => setViewing(r)} />
+                    <Link to={`/maintenance/${r.id}`} className="row-action" data-kind="edit" title="فتح صفحة الطلب" aria-label={`فتح صفحة الطلب ${r.reference}`}>
+                      <ChevronLeft size={16} />
+                    </Link>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </TablePanel>
+
+      <RequestDetails record={viewing} onClose={() => setViewing(null)} />
     </section>
   );
 }

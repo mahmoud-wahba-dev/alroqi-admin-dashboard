@@ -1,10 +1,15 @@
-import { SquarePen, Trash2 } from "lucide-react";
+import { Eye, SquarePen, Trash2 } from "lucide-react";
 
-// Edit / delete buttons at the end of a table row.
+// View / edit / delete buttons at the end of a table row.
 // `name` tells screen readers which record each button acts on.
-export default function RowActions({ name, onEdit, onDelete, disabled }) {
+export default function RowActions({ name, onView, onEdit, onDelete, disabled }) {
   return (
     <div className="flex justify-end gap-1">
+      {onView && (
+        <button type="button" className="row-action" data-kind="view" title="عرض" aria-label={`عرض ${name}`} onClick={onView}>
+          <Eye size={16} strokeWidth={1.9} />
+        </button>
+      )}
       {onEdit && (
         <button type="button" className="row-action" data-kind="edit" title="تعديل" aria-label={`تعديل ${name}`} disabled={disabled} onClick={onEdit}>
           <SquarePen size={16} strokeWidth={1.9} />

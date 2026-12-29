@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowRight, MapPin, TriangleAlert } from "lucide-react";
+import { ArrowRight, TriangleAlert } from "lucide-react";
 import toast from "react-hot-toast";
 import { toastError } from "../utils/toastError.js";
+import InfoRow, { LocationRow } from "../components/ui/InfoRow.jsx";
 import Status from "../components/ui/Status.jsx";
 import StatusTimeline from "../components/ui/StatusTimeline.jsx";
 import QuoteHistory from "../components/ui/QuoteHistory.jsx";
@@ -12,7 +13,7 @@ import TechnicianPicker from "../components/ui/TechnicianPicker.jsx";
 import Attachments from "../components/ui/Attachments.jsx";
 import { formatDateTime, formatNumber } from "../utils/format.js";
 import {
-  REQUEST_STATUS, QUOTE_STATUSES, ASSIGN_STATUSES, needsNewQuote, technicianName,
+  REQUEST_STATUS, QUOTE_STATUSES, ASSIGN_STATUSES, SLOT_LABEL, needsNewQuote, technicianName,
 } from "../utils/requestStatus.js";
 import {
   getAdminRequest, sendQuote, updateRequestStatus, assignTechnician,
@@ -40,51 +41,9 @@ const NEXT_LABEL = {
   cancelled: "إلغاء الطلب",
 };
 
-const SLOT_LABEL = { morning: ["صباحي", "9–1"], evening: ["مسائي", "4–8"] };
-
 // The request carries its category as an id, with the name in `category_detail`.
 const categoryIdOf = (r) =>
   (typeof r?.category === "string" ? r.category : r?.category?.id) ?? r?.category_detail?.id ?? "";
-
-// `<bdi>` lets English text and phone numbers keep their own direction.
-function InfoRow({ label, value, ltr }) {
-  if (!value) return null;
-  return (
-    <div className="grid grid-cols-[8.5rem_1fr] gap-3 border-b border-base-200 px-5 py-3 text-sm last:border-0">
-      <dt className="text-base-content/70">{label}</dt>
-      <dd className="min-w-0 break-words font-medium"><bdi dir={ltr ? "ltr" : "auto"}>{value}</bdi></dd>
-    </div>
-  );
-}
-
-// The unit's location, set by the owner in the app. Opens in the maps app or site.
-function LocationRow({ latitude, longitude }) {
-  const hasLocation = latitude != null && longitude != null && latitude !== "" && longitude !== "";
-  return (
-    <div className="grid grid-cols-[8.5rem_1fr] gap-3 border-b border-base-200 px-5 py-3 text-sm last:border-0">
-      <dt className="text-base-content/70">الموقع</dt>
-      <dd className="min-w-0 break-words font-medium">
-        {hasLocation ? (
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <bdi dir="ltr" className="tabular-nums">{latitude}, {longitude}</bdi>
-            <a
-              href={`https://www.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="link link-primary inline-flex items-center gap-1 whitespace-nowrap"
-            >
-              <MapPin size={14} aria-hidden="true" />
-              فتح في الخرائط
-              <span className="sr-only">(يفتح في نافذة جديدة)</span>
-            </a>
-          </span>
-        ) : (
-          <span className="font-normal text-base-content/70">لم يحدد العميل موقع الوحدة بعد</span>
-        )}
-      </dd>
-    </div>
-  );
-}
 
 function Panel({ title, children }) {
   return (
@@ -290,7 +249,8 @@ export default function MaintenanceDetail() {
           <InfoRow label="الوصف" value={request.description} />
           <InfoRow label="الفئة" value={request.category_detail?.name} />
           <InfoRow label="الوحدة" value={request.unit_label} />
-          <LocationRow latitude={request.latitude} longitude={request.longitude} />
+          <LocationRow latitude={request.latitude} longitude={request.longitude}
+            emptyText="لم يحدد العميل موقع الوحدة بعد" />
           <InfoRow label="وقت الزيارة المفضل" value={SLOT_LABEL[request.preferred_slot] && (
             <>{SLOT_LABEL[request.preferred_slot][0]} (<bdi dir="ltr">{SLOT_LABEL[request.preferred_slot][1]}</bdi>)</>
           )} />

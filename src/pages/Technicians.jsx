@@ -7,6 +7,7 @@ import {
   getTechnicians, createTechnician, updateTechnician, deleteTechnician,
 } from "../services/techniciansService.js";
 import { getAllAdminCategories } from "../services/maintenanceService.js";
+import TechnicianDetails from "../components/details/TechnicianDetails.jsx";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
@@ -17,6 +18,7 @@ import TechnicianAvatar from "../components/ui/TechnicianAvatar.jsx";
 import { rowNumber } from "../utils/format.js";
 import { toFullPhone, toLocalPhone } from "../utils/phone.js";
 import { technicianName } from "../utils/requestStatus.js";
+import { rowClick } from "../utils/rowClick.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 import { createFormData } from "../utils/formData.js";
 
@@ -55,6 +57,7 @@ export default function Technicians() {
   const [filterCategory, setFilterCategory] = useState("");
   const [filterActive, setFilterActive] = useState("");
   const [form, setForm] = useState(EMPTY_FORM);
+  const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [errors, setErrors] = useState({});
   const [photoFile, setPhotoFile] = useState(null);
@@ -277,7 +280,7 @@ export default function Technicians() {
             {technicians.map((t, index) => {
               const chips = (t.categories ?? []).map(categoryName).filter(Boolean);
               return (
-                <tr key={t.id}>
+                <tr key={t.id} {...rowClick(() => setViewing(t))}>
                   <td className="cell-index">{rowNumber(index, page)}</td>
                   <td>
                     <div className="flex items-center gap-3">
@@ -310,7 +313,8 @@ export default function Technicians() {
                   </td>
                   <td><Status tone={t.is_active ? "success" : undefined}>{t.is_active ? "نشط" : "غير نشط"}</Status></td>
                   <td className="cell-actions">
-                    <RowActions name={technicianName(t)} onEdit={() => openForm(t)} onDelete={() => openDelete(t)} />
+                    <RowActions name={technicianName(t)} onView={() => setViewing(t)} onEdit={() => openForm(t)}
+                      onDelete={() => openDelete(t)} />
                   </td>
                 </tr>
               );
@@ -451,6 +455,8 @@ export default function Technicians() {
         </div>
         <form method="dialog" className="modal-backdrop"><button>close</button></form>
       </dialog>
+
+      <TechnicianDetails record={viewing} categoryName={categoryName} onClose={() => setViewing(null)} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   deleteCategory,
 } from "../services/maintenanceService.js";
 import { loadLocalized } from "../utils/localized.js";
+import CategoryDetails from "../components/details/CategoryDetails.jsx";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
@@ -18,6 +19,7 @@ import Status from "../components/ui/Status.jsx";
 import RowActions from "../components/ui/RowActions.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { rowClick } from "../utils/rowClick.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
 
 const EMPTY_FORM = { slug: "", name_en: "", name_ar: "", sort_order: 0, is_active: true };
@@ -31,6 +33,7 @@ export default function MaintenanceCategories() {
   const [sortDir, setSortDir] = useState("desc");
   const [opening, setOpening] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(null);
@@ -141,7 +144,7 @@ export default function MaintenanceCategories() {
           </thead>
           <tbody>
             {categories.map((cat, index) => (
-              <tr key={cat.id}>
+              <tr key={cat.id} {...rowClick(() => setViewing(cat))}>
                 <td className="cell-index">{rowNumber(index, page)}</td>
                 <td>
                   <span className="cell-title">{cat.name_ar || cat.name || cat.name_en}</span>
@@ -155,7 +158,7 @@ export default function MaintenanceCategories() {
                 <td><Status tone={cat.is_active ? "success" : undefined}>{cat.is_active ? "مفعّلة" : "مخفية"}</Status></td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(cat.updated_at)}</td>
                 <td className="cell-actions">
-                  <RowActions name={cat.name_ar || cat.name_en} disabled={opening} onEdit={() => openEdit(cat)}
+                  <RowActions name={cat.name_ar || cat.name_en} disabled={opening} onView={() => setViewing(cat)} onEdit={() => openEdit(cat)}
                     onDelete={() => { setDeleting(cat); deleteModalRef.current?.showModal(); }} />
                 </td>
               </tr>
@@ -220,6 +223,8 @@ export default function MaintenanceCategories() {
         </div>
         <form method="dialog" className="modal-backdrop"><button>close</button></form>
       </dialog>
+
+      <CategoryDetails kind="maintenance" record={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }

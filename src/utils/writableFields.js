@@ -4,7 +4,8 @@
  */
 export const WRITABLE = {
   project: ['name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'district_en', 'district_ar', 'location', 'is_active'],
-  building: ['project', 'number', 'name_en', 'name_ar', 'floors'],
+  // An edit sends the location only when it changed (see Buildings.jsx).
+  building: ['project', 'number', 'name_en', 'name_ar', 'floors', 'latitude', 'longitude'],
   // `owner` is writable in OPTIONS but ownership is managed via verify/reject actions.
   unit: ['building', 'number', 'floor', 'unit_type', 'area', 'bedrooms', 'bathrooms', 'price', 'status'],
   userCreate: ['phone', 'name', 'is_staff'],

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { ImageOff, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { toastError } from "../../utils/toastError.js";
+import SlideDetails from "../details/SlideDetails.jsx";
 import TablePanel from "../ui/TablePanel.jsx";
 import Status from "../ui/Status.jsx";
 import RowActions from "../ui/RowActions.jsx";
 import SignedImage from "../ui/SignedImage.jsx";
+import { rowClick } from "../../utils/rowClick.js";
 import { WRITABLE, pickWritable } from "../../utils/writableFields.js";
 import { createFormData } from "../../utils/formData.js";
 import {
@@ -38,6 +40,7 @@ function fieldsPayload(form) {
 export default function OnboardingSlides() {
   const [slides, setSlides] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [imageFile, setImageFile] = useState(null);
@@ -205,7 +208,7 @@ export default function OnboardingSlides() {
           </thead>
           <tbody>
             {slides.map((s) => (
-              <tr key={s.id}>
+              <tr key={s.id} {...rowClick(() => setViewing(s))}>
                 <td className="cell-index tabular-nums">{s.order}</td>
                 <td>
                   <SignedImage
@@ -224,7 +227,8 @@ export default function OnboardingSlides() {
                 </td>
                 <td><Status tone={s.is_active ? "success" : undefined}>{s.is_active ? "ظاهرة" : "مخفية"}</Status></td>
                 <td className="cell-actions">
-                  <RowActions name={slideName(s)} onEdit={() => openForm(s)} onDelete={() => openDelete(s)} />
+                  <RowActions name={slideName(s)} onView={() => setViewing(s)} onEdit={() => openForm(s)}
+                    onDelete={() => openDelete(s)} />
                 </td>
               </tr>
             ))}
@@ -338,6 +342,8 @@ export default function OnboardingSlides() {
         </div>
         <form method="dialog" className="modal-backdrop"><button>close</button></form>
       </dialog>
+
+      <SlideDetails record={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }

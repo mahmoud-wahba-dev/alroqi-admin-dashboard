@@ -7,6 +7,7 @@ import {
   getUnits, getUnit, createUnit, updateUnit, deleteUnit,
   getAllProjects, getAllBuildings,
 } from "../services/propertiesService.js";
+import UnitDetails from "../components/details/UnitDetails.jsx";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
@@ -16,18 +17,10 @@ import OwnershipActions from "../components/ui/OwnershipActions.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { formatDateTime, formatNumber, rowNumber } from "../utils/format.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
+import { rowClick } from "../utils/rowClick.js";
 import { WRITABLE, pickWritable } from "../utils/writableFields.js";
-import { UNIT_STATUSES, UNIT_STATUS_LABEL, UNIT_STATUS_TONE } from "../utils/unitStatus.js";
+import { UNIT_STATUSES, UNIT_STATUS_LABEL, UNIT_STATUS_TONE, UNIT_TYPES, UNIT_TYPE_LABEL } from "../utils/unitStatus.js";
 
-const UNIT_TYPES = [
-  { value: "apartment", label: "شقة" },
-  { value: "studio", label: "استوديو" },
-  { value: "duplex", label: "دوبلكس" },
-  { value: "penthouse", label: "بنتهاوس" },
-  { value: "office", label: "مكتب" },
-  { value: "shop", label: "محل" },
-];
-const UNIT_TYPE_LABEL = Object.fromEntries(UNIT_TYPES.map((t) => [t.value, t.label]));
 const EMPTY_FORM = { building: "", number: "", floor: 1, unit_type: "apartment", area: "", bedrooms: 1, bathrooms: 1, price: "", status: "available" };
 
 export default function Units() {
@@ -46,6 +39,7 @@ export default function Units() {
   const [count, setCount] = useState(null);
   const [sortDir, setSortDir] = useState("desc");
   const [form, setForm] = useState(EMPTY_FORM);
+  const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [opening, setOpening] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -83,6 +77,10 @@ export default function Units() {
     return name ? `${name} · عمارة ${b.number}` : `عمارة ${b.number}`;
   }
   const buildingById = Object.fromEntries(buildings.map((b) => [b.id, b]));
+  function placeOf(unit) {
+    const building = buildingById[unit.building];
+    return { building: buildingLabel(building), project: projectName(building) };
+  }
 
   async function load() {
     setLoading(true);
@@ -229,7 +227,7 @@ export default function Units() {
           </thead>
           <tbody>
             {units.map((u, index) => (
-              <tr key={u.id}>
+              <tr key={u.id} {...rowClick(() => setViewing(u))}>
                 <td className="cell-index">{rowNumber(index, page)}</td>
                 <td className="cell-nowrap">
                   <span className="cell-title">وحدة <bdi>{u.number}</bdi></span>
@@ -254,7 +252,7 @@ export default function Units() {
                 </td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(u.updated_at)}</td>
                 <td className="cell-actions">
-                  <RowActions name={`الوحدة ${u.number}`} disabled={opening} onEdit={() => openEdit(u)}
+                  <RowActions name={`الوحدة ${u.number}`} disabled={opening} onView={() => setViewing(u)} onEdit={() => openEdit(u)}
                     onDelete={() => { setDeleting(u); deleteModalRef.current?.showModal(); }} />
                 </td>
               </tr>
@@ -355,6 +353,8 @@ export default function Units() {
         </div>
         <form method="dialog" className="modal-backdrop"><button>close</button></form>
       </dialog>
+
+      <UnitDetails record={viewing} placeOf={placeOf} onClose={() => setViewing(null)} />
     </div>
   );
 }

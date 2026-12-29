@@ -331,7 +331,7 @@ async function main() {
   const projectFields = [
     'name_en', 'name_ar', 'description_en', 'description_ar', 'city_en', 'city_ar', 'district_en', 'district_ar', 'is_active',
   ];
-  const buildingFields = ['project', 'number', 'name_en', 'name_ar', 'floors'];
+  const buildingFields = ['project', 'number', 'name_en', 'name_ar', 'floors', 'latitude', 'longitude'];
   const unitFields = ['building', 'number', 'floor', 'unit_type', 'area', 'bedrooms', 'bathrooms', 'price', 'status'];
 
   const projects = await checkList(token, '/api/projects/?page=1', { paginated: true });
@@ -404,11 +404,13 @@ async function main() {
           name_en: `B ${MARKER}`,
           name_ar: `عمارة ${MARKER}`,
           floors: 3,
+          latitude: 24.713552,
+          longitude: 46.675296,
         },
-        patchBody: { name_en: `B ${MARKER} edited`, floors: 5 },
+        patchBody: { name_en: `B ${MARKER} edited`, floors: 5, latitude: 24.7136, longitude: 46.6753 },
         readOnlyProbe: { created_at: '2000-01-01T00:00:00Z' },
-        assertCreate: (d) => sameValues(d, { project: parentProject, number: MARKER, floors: 3 }),
-        assertPatch: (d) => sameValues(d, { name_en: `B ${MARKER} edited`, floors: 5 }),
+        assertCreate: (d) => sameValues(d, { project: parentProject, number: MARKER, floors: 3, latitude: '24.713552', longitude: '46.675296' }),
+        assertPatch: (d) => sameValues(d, { name_en: `B ${MARKER} edited`, floors: 5, latitude: '24.713600', longitude: '46.675300' }),
       });
     } else {
       report('SKIP', 'CRUD building', 'no project id available');

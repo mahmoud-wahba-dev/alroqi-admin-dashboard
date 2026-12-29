@@ -23,6 +23,7 @@ export const deleteLegalPage = (id) => api.del(`/api/admin/legal-pages/${id}/`);
 
 // Onboarding (splash) slides. `data` is JSON, or FormData when an image is sent.
 export const getOnboardingSlides = (params) => api.get('/api/admin/onboarding/', params);
+export const getOnboardingSlide = (id) => api.get(`/api/admin/onboarding/${id}/`);
 export const createOnboardingSlide = (data) => api.post('/api/admin/onboarding/', data);
 export const updateOnboardingSlide = (id, data) => api.patch(`/api/admin/onboarding/${id}/`, data);
 export const deleteOnboardingSlide = (id) => api.del(`/api/admin/onboarding/${id}/`);

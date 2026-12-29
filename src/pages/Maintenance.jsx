@@ -5,13 +5,16 @@ import { getAdminRequests, getAllAdminRequests, getAllAdminCategories } from "..
 import { getAllProjects } from "../services/propertiesService.js";
 import { getAllTechnicians } from "../services/techniciansService.js";
 import { toastError } from "../utils/toastError.js";
+import RequestDetails from "../components/details/RequestDetails.jsx";
 import Pagination, { PAGE_SIZE } from "../components/ui/Pagination.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import TablePanel from "../components/ui/TablePanel.jsx";
+import RowActions from "../components/ui/RowActions.jsx";
 import Status from "../components/ui/Status.jsx";
 import SortByUpdated from "../components/ui/SortByUpdated.jsx";
 import { formatDateTime, rowNumber } from "../utils/format.js";
 import { REQUEST_STATUS, NEEDS_QUOTE_TAB, needsNewQuote, technicianName } from "../utils/requestStatus.js";
+import { rowClick } from "../utils/rowClick.js";
 import { orderingParam, sortByUpdatedAt } from "../utils/sortByUpdated.js";
 
 const TABS = [
@@ -49,6 +52,7 @@ export default function Maintenance() {
   const priority = PRIORITIES.some((p) => p.key === searchParams.get("priority")) ? searchParams.get("priority") : "";
 
   const [requests, setRequests] = useState([]);
+  const [viewing, setViewing] = useState(null);
   const [meta, setMeta] = useState({});
   const [loading, setLoading] = useState(true);
   const [technicians, setTechnicians] = useState([]);
@@ -230,15 +234,15 @@ export default function Maintenance() {
             <tr>
               <th className="cell-index">#</th>
               <th>الطلب</th><th>الفئة</th><th>الوحدة</th><th>الفني</th><th>الأولوية</th><th>الحالة</th><th>آخر تحديث</th>
-              <th><span className="sr-only">عرض</span></th>
+              <th><span className="sr-only">إجراءات</span></th>
             </tr>
           </thead>
           <tbody>
             {requests.map((r, index) => (
-              <tr key={r.id}>
+              <tr key={r.id} {...rowClick(() => setViewing(r))}>
                 <td className="cell-index">{rowNumber(index, page)}</td>
                 <td className="max-w-72">
-                  <Link to={`/maintenance/${r.id}`} className="cell-title truncate"><bdi>{r.title}</bdi></Link>
+                  <span className="cell-title truncate"><bdi>{r.title}</bdi></span>
                   <span className="cell-sub"><bdi dir="ltr">{r.reference}</bdi></span>
                 </td>
                 <td>{r.category_detail?.name || "—"}</td>
@@ -259,15 +263,20 @@ export default function Maintenance() {
                 </td>
                 <td className="cell-muted cell-nowrap">{formatDateTime(r.updated_at || r.created_at)}</td>
                 <td className="cell-actions">
-                  <Link to={`/maintenance/${r.id}`} className="row-action" data-kind="edit" title="عرض الطلب" aria-label={`عرض الطلب ${r.reference}`}>
-                    <ChevronLeft size={16} />
-                  </Link>
+                  <div className="flex justify-end gap-1">
+                    <RowActions name={`الطلب ${r.reference}`} onView={() => setViewing(r)} />
+                    <Link to={`/maintenance/${r.id}`} className="row-action" data-kind="edit" title="فتح صفحة الطلب" aria-label={`فتح صفحة الطلب ${r.reference}`}>
+                      <ChevronLeft size={16} />
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </TablePanel>
+
+      <RequestDetails record={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }
