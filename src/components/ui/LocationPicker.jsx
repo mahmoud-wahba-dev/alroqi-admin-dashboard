@@ -2,11 +2,13 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { LocateFixed } from "lucide-react";
-import { parsePair, toPoint } from "../../utils/coordinates.js";
+import { parseLocation, toPoint } from "../../utils/coordinates.js";
+import PlaceSearch from "./PlaceSearch.jsx";
 
 const RIYADH = [24.7136, 46.6753];
 const CITY_ZOOM = 11;
 const STREET_ZOOM = 16;
+const AREA_ZOOM = 14;
 
 // Leaflet's own marker is an image file whose path breaks in a Vite build.
 const PIN = L.divIcon({
@@ -31,8 +33,8 @@ function toValues(latlng) {
 const keyOf = ({ latitude, longitude }) => `${latitude},${longitude}`;
 
 /**
- * Picks a point on a map: click, drag the pin, type or paste the coordinates, or
- * use the device's location. The form owns the values, as text. Load it with
+ * Picks a point on a map: search for a place, click, drag the pin, type or paste
+ * the coordinates, or use the device's location. The form owns the values, as text. Load it with
  * lazy(): the map library is heavy.
  */
 export default function LocationPicker({ latitude, longitude, onChange, errors = {} }) {
@@ -45,16 +47,22 @@ export default function LocationPicker({ latitude, longitude, onChange, errors =
   const locateRef = useRef(0); // a newer choice cancels a pending "my location"
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState("");
+  const [notice, setNotice] = useState(""); // what the last search did
 
   const point = toPoint({ latitude, longitude });
   const lat = point?.lat;
   const lng = point?.lng;
   const [start] = useState(point); // a saved building opens on its own point
 
-  function change(values) {
+  function reset() {
     locateRef.current += 1;
     setLocating(false);
     setLocateError("");
+    setNotice("");
+  }
+
+  function change(values) {
+    reset();
     onChange(values);
   }
 
@@ -119,10 +127,28 @@ export default function LocationPicker({ latitude, longitude, onChange, errors =
   }, [lat, lng, latitude, longitude]);
 
   function handlePaste(e) {
-    const pair = parsePair(e.clipboardData.getData("text"));
-    if (!pair) return; // a single number: paste as usual
+    const values = parseLocation(e.clipboardData.getData("text"));
+    if (!values) return; // a single number: paste as usual
     e.preventDefault();
-    change(pair);
+    change(values);
+  }
+
+  function handlePick(place) {
+    const map = mapRef.current;
+    const center = [place.lat, place.lng];
+    if (place.exact) {
+      const values = toValues(L.latLng(center));
+      placedRef.current = keyOf(values);
+      change(values);
+      map.setView(center, Math.max(map.getZoom(), STREET_ZOOM));
+      setNotice(`وُضع الدبوس على «${place.name}». اسحبه إذا احتاج إلى ضبط.`);
+      return;
+    }
+    // An area is only shown: its middle is not the building.
+    reset();
+    if (place.bounds) map.fitBounds(place.bounds, { maxZoom: STREET_ZOOM });
+    else map.setView(center, AREA_ZOOM);
+    setNotice(`تعرض الخريطة الآن «${place.name}». انقر على مكان العمارة بالضبط.`);
   }
 
   function locate() {
@@ -150,6 +176,7 @@ export default function LocationPicker({ latitude, longitude, onChange, errors =
 
   return (
     <div className="space-y-2">
+      <PlaceSearch onPick={handlePick} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p id={`${id}-hint`} className="text-xs text-base-content/70">
           انقر على الخريطة لتحديد النقطة، ثم اسحب الدبوس لضبطها.
@@ -160,6 +187,7 @@ export default function LocationPicker({ latitude, longitude, onChange, errors =
         </button>
       </div>
       <p role="status" className="text-xs text-(--ink-danger) empty:hidden">{locateError}</p>
+      <p role="status" className="text-sm font-medium empty:hidden">{notice}</p>
 
       {/* Leaflet positions its layers from the left, so the map itself is LTR.
           `isolate` keeps its z-indexes inside. */}
@@ -182,7 +210,7 @@ export default function LocationPicker({ latitude, longitude, onChange, errors =
         ))}
       </div>
       <p id={`${id}-paste`} className="text-xs text-base-content/70">
-        يمكنك لصق الإحداثيات معاً في أي من الحقلين، مثل <bdi dir="ltr">24.7136, 46.6753</bdi>
+        يمكنك لصق رابط خرائط جوجل أو الإحداثيات معاً في أي من الحقلين، مثل <bdi dir="ltr">24.7136, 46.6753</bdi>
       </p>
     </div>
   );

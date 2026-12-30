@@ -14,3 +14,8 @@
 export const BASE_URL =
   import.meta.env.VITE_API_BASE_URL ??
   (import.meta.env.DEV ? "" : "https://api.alroqi.sa");
+
+// Place search on the map: Photon, a free public service with no key. It asks
+// for fair use, so point this at your own Photon server if the traffic grows.
+export const PLACE_SEARCH_URL =
+  import.meta.env.VITE_PLACE_SEARCH_URL ?? "https://photon.komoot.io/api/";
